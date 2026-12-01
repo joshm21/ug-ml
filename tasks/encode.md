@@ -26,6 +26,9 @@ Evaluated left-to-right in this canonical order:
 1. **Simple stem (`"ვწერ"`):**
    * `attr_dict`: `{"person": "ვ", "root": "წერ"}`
    * Output: `(['ვ', 'წ', 'ე', 'რ'], ['B-PERSON', 'B-ROOT', 'I-ROOT', 'I-ROOT'])`
-2. **Prefix + unannotated character (`"გაწერ"` with `{"prefix": "გა", "root": "წერ"}`):**
-   * `['გ', 'ა', 'წ', 'ე', 'რ']` → `['B-PREFIX', 'I-PREFIX', 'B-ROOT', 'I-ROOT', 'I-ROOT']`
-3. **Repeated substring across slots:** `search_idx` advances after each match so a later slot does not re-match an earlier span.
+2. **With Prefix + No person (`"გაწერ"`):**
+   * `attr_dict`: `{"prefix": "გა", "root": "წერ"}}`
+   * Output: `['გ', 'ა', 'წ', 'ე', 'რ']` → `['B-PREFIX', 'I-PREFIX', 'B-ROOT', 'I-ROOT', 'I-ROOT']`
+3. **Full 6-slot verb (`"გავაკეთებდი"`):**
+   * `attr_dict`: `{"prefix": "გა", "person": "ვ", "version": "ა", "root": "კეთ", "pfsf": "ებ", "suffix": "დი"}`
+   * Output: `(['გ', 'ა', 'ვ', 'ა', 'კ', 'ე', 'თ', 'ე', 'ბ', 'დ', 'ი'], ['B-PREFIX', 'I-PREFIX', 'B-PERSON', 'B-VERSION', 'B-ROOT', 'I-ROOT', 'I-ROOT', 'B-PFSF', 'I-PFSF', 'B-SUFFIX', 'I-SUFFIX'])`
