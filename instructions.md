@@ -83,41 +83,79 @@ If you are new to Google Colab, keep these tips handy:
 
 ---
 
-## 5. Phase 1: Run the Baseline & Inspect Training
+## 5. Phase 1: Implement Encoding, Run Cell-by-Cell & Inspect Training
 
-**Goal:** Get a working end-to-end run out of the box and verify you understand how inputs flow into the model.
+**Goal:** Implement the BIO sequence encoder first, run the notebook cells one by one through `# RUN` to establish a working baseline (`run_name = "baseline_starter"`), and read both the step-level logits/scoring output and the end-of-epoch summaries.
 
-1. Open the **Starter Notebook** and run the setup/install and `# LOAD` cells.
-2. Locate the `# TODO` markers across the notebook—do **not** edit them yet! First, run the notebook as-is to establish your **baseline** (`run_name = "baseline_starter"`).
-3. **Inspect the Encoding & Sanity-Check Output:**
-   * Look at the printed sample verb form, its character-by-character BIO tags, and vocabulary sizes.
-   * Check how many `<UNK>` tokens appear or whether validation/test forms look suspiciously familiar.
-4. **Watch the Training Loop (`# RUN`):**
-   * Observe train loss vs. validation loss and slot/exact-match accuracy across the initial 3 epochs.
-   * Note how fast each epoch runs on the initial 500-row slice.
+> *[Screenshot Placeholder: Add an annotated screenshot showing `encode_bio_sequence`, the `characters x labels` logits table, scoring lines, and epoch summary logs here.]*
+
+### Step 1A: Implement `encode_bio_sequence`
+Before running the full pipeline, locate `encode_bio_sequence` and complete its `# TODO` so each verb form's characters align with its 6 morphological slots (`prefix`, `person`, `version`, `root`, `pfsf`, `suffix`) in BIO format (`B-<SLOT>`, `I-<SLOT>`, or `O`).
+* **Why first:** Every training batch and evaluation metric depends on clean character-to-tag alignment—getting `encode_bio_sequence` right early prevents downstream shape or label mismatches.
+* **Quick check after editing:** Re-run the `encode_bio_sequence` cell (`Shift + Enter`) and inspect the printed character/tag pairs on a sample verb to confirm lengths match (`len(chars) == len(tags)`) and multi-character slots use `B-` on the first letter and `I-` on continuation letters.
+
+### Step 1B: Run Notebook Cells One by One Through `# RUN`
+Work top-to-bottom and run each cell **one at a time** (`Shift + Enter`) rather than clicking "Run all":
+1. **Setup & `# LOAD`:** Loads the dataset (starting on the fast starter slice) and prepares the data tables.
+2. **Data splitting, filtering, vocabularies & model definition:** Defines the pipeline functions and `_BaseBioTagger`. Remember to re-run any cell you edit so Python loads the updated definition into memory.
+3. **`# RUN`:** Runs the baseline training loop with `run_name = "baseline_starter"`.
+
+### Step 1C: Reading the Training Step (`characters x labels` Logits & Scoring Lines)
+During inspection/training steps, you will see a **`characters x labels` logits table** followed by **scoring lines**:
+* **`characters x labels` logits table:**
+  * **Rows = characters** in the verb sequence (plus any padded positions if shown).
+  * **Columns = BIO labels** (`O`, `B-PREFIX`, `I-PREFIX`, `B-ROOT`, `I-ROOT`, etc.).
+  * **Cell values = raw unnormalized scores (logits)** output by the network for assigning a given label to a given character at that position—*before* softmax/argmax/CRF path scoring. Higher values mean the model prefers that label at that position relative to competing labels on the same row.
+* **Scoring lines below the table:** Show how those raw logits translate into sequence scores, loss, and/or predicted tags—for example:
+  * Per-position or sequence scores comparing the **gold (target) tag path** against the **predicted tag path**.
+  * **Loss value** computed from those scores (higher loss when the gold label/path scores lower than rival labels/paths).
+  * **Predicted vs. gold labels** per character so you can see where the highest logit did or didn't match the target tag.
+
+### Step 1D: Reading End-of-Epoch Lines
+At the end of each epoch, `# RUN` prints summary lines tracking progress across the full pass over the data:
+* **Epoch number & elapsed time:** Shows which pass just finished and how long it took (helpful for estimating total runtime on larger slices or more epochs).
+* **Train loss:** Average loss across training batches in that epoch. A downward trend means the weights are updating toward lower error on the training set; flat or rising/NaN loss indicates under-learning, instability, or a bad learning rate.
+* **Validation loss & validation metrics:** Average loss and evaluation scores on held-out validation examples (no gradient updates). Comparing train vs. validation across epochs tells you whether the model is still learning general patterns or starting to overfit.
 
 ---
 
-## 6. Phase 2: Interpret Your Artifacts
+## 6. Phase 2: Interpret Your Artifacts File by File
 
-**Goal:** Use generated evaluation artifacts to diagnose *why* the baseline behaves the way it does before changing hyperparameters.
+**Goal:** Open the **File Browser** in Colab (left sidebar → Folder icon) and inspect the files saved for `baseline_starter` (or check `[LINK_TO_SAMPLE_ARTIFACTS]` if your runtime disconnected). Each file answers a specific question about model behavior.
 
-Open the **File Browser** in Colab and inspect the artifacts saved under your baseline run folder (or check `[LINK_TO_SAMPLE_ARTIFACTS]`):
+> *[Screenshot Placeholder: Add a screenshot of the Colab File Browser and sample outputs from `metrics.json` and `errors.csv` here.]*
 
-1. **Metrics Summary (`metrics.json` / summary printout):**
-   * Compare **character/tag accuracy** vs. **full-word exact segmentation accuracy**—notice how a single misplaced morpheme boundary ruins full-word accuracy.
-   * Check **`invalid_bio_transitions`** (e.g., `I-<SLOT>` appearing without a matching `B-<SLOT>`).
-2. **Error Analysis (`errors.csv`):**
-   * Open `errors.csv` and examine `form`, `gold_segmentation`, `pred_segmentation`, and `mismatched_slots`.
-   * Look closely at the rows that failed:
-     * Are there **blank forms**, **multi-word phrases** with spaces, or rows where the gold slots are empty (`-----`) and don't reconstruct `form`?
-     * Which morphological slots fail most often (`root,suffix`, `prefix,version`, `person,version,root`)?
+### File-by-File Walkthrough
+
+1. **`metrics.json` (Run Evaluation Metrics)**
+   * **What it is:** A structured summary of quantitative scores for the run across splits/evaluation sets.
+   * **Common metrics & why we keep each one:**
+     * **Character / token-level accuracy:** Fraction of individual character positions assigned the right BIO tag. *Why we keep it:* Gives a smooth, granular signal even early in training when whole-word accuracy is near zero.
+     * **Slot-level precision, recall, and F1 (per slot or micro/macro):** Measures how accurately specific morpheme spans (`prefix`, `person`, `version`, `root`, `pfsf`, `suffix`) are recovered. *Why we keep it:* Pinpoints *which* morphological roles are easy vs. hard rather than lumping everything into one number.
+     * **Exact segmentation accuracy (full-form match):** Percentage of verb forms where *every* character's predicted tag matches the gold segmentation. *Why we keep it:* Reflects real end-to-end usefulness—a single boundary slip breaks a segmented verb form.
+     * **`invalid_bio_transitions`:** Count of predicted adjacent-tag transitions that violate valid BIO/morpheme structure (such as `I-<SLOT>` without a valid preceding `B-<SLOT>` or `I-<SLOT>`). *Why we keep it:* Directly measures structural output validity and shows the concrete impact of enabling `use_crf`.
+
+2. **`errors.csv` (Row-Level Error Log)**
+   * **What it is:** A table of validation/test examples where the model's prediction did not match the target segmentation, including fields such as `form`, `gold_segmentation`, `pred_segmentation`, and `mismatched_slots`.
+   * **Why we keep it:** Aggregate metrics tell you *how much* the model missed; `errors.csv` shows *what* actually went wrong on real words.
+
+3. **`history.json` / Training Log (Per-Epoch Curve)**
+   * **What it is:** The recorded sequence of train/val losses and metrics across epochs for that run.
+   * **Why we keep it:** Lets you check whether training stopped too early (`epochs = 3`), plateaued, or began overfitting before tuning hyperparameters.
+
+4. **`config.json` & Checkpoint (`best_model.pt` / model weights)**
+   * **What they are:** `config.json` records the run's settings (`run_name`, hyperparameters, toggles); the checkpoint stores learned model parameters.
+   * **Why we keep it:** Preserves reproducibility so you know *exact* conditions behind any metric or `errors.csv` file—and lets downstream prediction/comparison steps load a consistent run.
+
+### What These Artifacts Tell Us About Strengths vs. Struggles
+* **Where the model does well:** High character/tag accuracy on frequent slots or common surface patterns, clean predictions on regular/short forms, and dropping `invalid_bio_transitions` once sequence constraints/CRF are active.
+* **Where the model struggles:** Low exact-match rates when multi-slot combinations must all be right at once; specific recurring `mismatched_slots` (such as `root`, `suffix`, or `version` boundaries); unseen verb stems under `split_dataset_by_verb_id`; or noisy/malformed rows before `filter_noisy_input_data` is enabled.
 
 ---
 
 ## 7. Phase 3: Targeted Experiments & Optimization
 
-Work through the `# TODO` edits below **one or two at a time**, re-running `# RUN` with a descriptive `run_name` each time so you can track what actually moved the needle.
+Work through the `# TODO` edits below **one at a time**. Remember to re-run any cells you edited to update the in-memory definitions and add a descriptive `run_name` in the `# RUN` each time so you can track what actually affected your results.
 
 ### Step 3A: Fix Split Data Leakage (`split_dataset`)
 * **What to do:** In `split_dataset`, switch from `split_dataset_randomly` to `split_dataset_by_verb_id`.
