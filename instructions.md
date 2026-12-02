@@ -87,18 +87,17 @@ If you are new to Google Colab, keep these tips handy:
 
 **Goal:** Implement the BIO sequence encoder first, run the notebook cells one by one through `# RUN` to establish a working baseline (`run_name = "baseline_starter"`), and read both the step-level logits/scoring output and the end-of-epoch summaries.
 
-> *[Screenshot Placeholder: Add an annotated screenshot showing `encode_bio_sequence`, the `characters x labels` logits table, scoring lines, and epoch summary logs here.]*
-
 ### Step 1A: Implement `encode_bio_sequence`
 Before running the full pipeline, locate `encode_bio_sequence` and complete its `# TODO` so each verb form's characters align with its 6 morphological slots (`prefix`, `person`, `version`, `root`, `pfsf`, `suffix`) in BIO format (`B-<SLOT>`, `I-<SLOT>`, or `O`).
-* **Why first:** Every training batch and evaluation metric depends on clean character-to-tag alignment—getting `encode_bio_sequence` right early prevents downstream shape or label mismatches.
-* **Quick check after editing:** Re-run the `encode_bio_sequence` cell (`Shift + Enter`) and inspect the printed character/tag pairs on a sample verb to confirm lengths match (`len(chars) == len(tags)`) and multi-character slots use `B-` on the first letter and `I-` on continuation letters.
+* **Purpose:** Every training batch and evaluation metric depends on clean character-to-tag alignment—getting `encode_bio_sequence` right early prevents downstream shape or label mismatches.
+* **Quick check after editing:** Re-run the `ENCODE` cell (`Shift + Enter`) and ensure all the tests pass in the printed output.
 
 ### Step 1B: Run Notebook Cells One by One Through `# RUN`
-Work top-to-bottom and run each cell **one at a time** (`Shift + Enter`) rather than clicking "Run all":
-1. **Setup & `# LOAD`:** Loads the dataset (starting on the fast starter slice) and prepares the data tables.
-2. **Data splitting, filtering, vocabularies & model definition:** Defines the pipeline functions and `_BaseBioTagger`. Remember to re-run any cell you edit so Python loads the updated definition into memory.
-3. **`# RUN`:** Runs the baseline training loop with `run_name = "baseline_starter"`.
+Work top-to-bottom and run each cell up until `RUN` **one at a time** (`Shift + Enter`) rather than clicking "Run all". Each cell has a description of the contents at the top. Some cells also print output so you can understand quickly what is going on without reading every line carefully:
+* **LOAD**: shows how many rows were loaded, how many remain after filtering out bad data, and the split sizes between train, validation, and test sets. It also shows one sample row.
+* **ENCODE**: checks that the encoding and decoding functions work as expected for 3 given input forms and attributes. If any test fails, correct your `encode_bio_sequence` function until all tests pass.
+* **MODEL & DATA PIPELINE**: shows how the input data is transformed from characters into numbers for training. Within a batch of verbs, all are padded to be the same length as the longest verb.
+
 
 ### Step 1C: Reading the Training Step (`characters x labels` Logits & Scoring Lines)
 During inspection/training steps, you will see a **`characters x labels` logits table** followed by **scoring lines**:
@@ -112,10 +111,27 @@ During inspection/training steps, you will see a **`characters x labels` logits 
   * **Predicted vs. gold labels** per character so you can see where the highest logit did or didn't match the target tag.
 
 ### Step 1D: Reading End-of-Epoch Lines
-At the end of each epoch, `# RUN` prints summary lines tracking progress across the full pass over the data:
-* **Epoch number & elapsed time:** Shows which pass just finished and how long it took (helpful for estimating total runtime on larger slices or more epochs).
-* **Train loss:** Average loss across training batches in that epoch. A downward trend means the weights are updating toward lower error on the training set; flat or rising/NaN loss indicates under-learning, instability, or a bad learning rate.
-* **Validation loss & validation metrics:** Average loss and evaluation scores on held-out validation examples (no gradient updates). Comparing train vs. validation across epochs tells you whether the model is still learning general patterns or starting to overfit.
+At the end of each epoch, `# RUN` prints a line like this:
+
+```
+[20261202_081756_optimized_crf] Epoch 01/08 | train_loss=0.9168 | val_slot_f1=97.34%
+[20261202_081756_optimized_crf] Epoch 02/08 | train_loss=0.0702 | val_slot_f1=97.82%
+[20261202_081756_optimized_crf] Epoch 03/08 | train_loss=0.0356 | val_slot_f1=97.51%
+[20261202_081756_optimized_crf] Epoch 04/08 | train_loss=0.0194 | val_slot_f1=97.72%
+[20261202_081756_optimized_crf] Epoch 05/08 | train_loss=0.0198 | val_slot_f1=98.00%
+[20261202_081756_optimized_crf] Epoch 06/08 | train_loss=0.0133 | val_slot_f1=98.14%
+[20261202_081756_optimized_crf] Epoch 07/08 | train_loss=0.0074 | val_slot_f1=97.99%
+[20261202_081756_optimized_crf] Epoch 08/08 | train_loss=0.0071 | val_slot_f1=97.35%
+```
+
+* **Run ID prefix (`[20261202_081756_optimized_crf]`):** Combines a timestamp (`YYYYMMDD_HHMMSS`) with your `run_name` (`optimized_crf`). The timestamp gives each run a unique ID so repeated runs don't collide, while `run_name` tells you which experiment settings produced that line.
+* **Epoch counter (`Epoch 01/08`):** Shows which pass just finished out of the total epochs configured for the run.
+* **`train_loss` (What we want to see):** A **steady downward drop** across epochs (such as dropping from `0.9168` in Epoch 01 to `0.0702` in Epoch 02 and settling around `0.0071` by Epoch 08). This shows the optimizer is fitting the training sequences. Flat, rising, or `NaN` values point to a learning-rate issue, unstable training, or noisy data.
+* **`val_slot_f1` (What we want to see):** Validation slot-level F1 score—**higher is better** (closer to `100%`). We want to see it **climb and stabilize** on held-out validation examples (for example, reaching `98.14%` at Epoch 06).
+* **Comparing `train_loss` and `val_slot_f1` together:**
+  * **Both improving (`train_loss` falling, `val_slot_f1` rising):** Healthy learning and generalization.
+  * **High `train_loss` and low `val_slot_f1`:** Underfitting—the model needs more training epochs, better features (like verb metadata), or a cleaner setup.
+  * **`train_loss` keeps shrinking toward near-zero while `val_slot_f1` peaks early and dips later (like `98.14%` at Epoch 06 dipping to `97.35%` by Epoch 08):** Late-stage overfitting—the model is over-specializing to training examples past its best generalization point, which is why saving the best validation checkpoint matters.
 
 ---
 
@@ -123,33 +139,35 @@ At the end of each epoch, `# RUN` prints summary lines tracking progress across 
 
 **Goal:** Open the **File Browser** in Colab (left sidebar → Folder icon) and inspect the files saved for `baseline_starter` (or check `[LINK_TO_SAMPLE_ARTIFACTS]` if your runtime disconnected). Each file answers a specific question about model behavior.
 
-> *[Screenshot Placeholder: Add a screenshot of the Colab File Browser and sample outputs from `metrics.json` and `errors.csv` here.]*
-
 ### File-by-File Walkthrough
 
-1. **`metrics.json` (Run Evaluation Metrics)**
-   * **What it is:** A structured summary of quantitative scores for the run across splits/evaluation sets.
-   * **Common metrics & why we keep each one:**
-     * **Character / token-level accuracy:** Fraction of individual character positions assigned the right BIO tag. *Why we keep it:* Gives a smooth, granular signal even early in training when whole-word accuracy is near zero.
-     * **Slot-level precision, recall, and F1 (per slot or micro/macro):** Measures how accurately specific morpheme spans (`prefix`, `person`, `version`, `root`, `pfsf`, `suffix`) are recovered. *Why we keep it:* Pinpoints *which* morphological roles are easy vs. hard rather than lumping everything into one number.
-     * **Exact segmentation accuracy (full-form match):** Percentage of verb forms where *every* character's predicted tag matches the gold segmentation. *Why we keep it:* Reflects real end-to-end usefulness—a single boundary slip breaks a segmented verb form.
-     * **`invalid_bio_transitions`:** Count of predicted adjacent-tag transitions that violate valid BIO/morpheme structure (such as `I-<SLOT>` without a valid preceding `B-<SLOT>` or `I-<SLOT>`). *Why we keep it:* Directly measures structural output validity and shows the concrete impact of enabling `use_crf`.
+1. **Test Metrics Summary (`metrics.json` / run evaluation metrics)**
+   * **What it is:** The final evaluation output on held-out test data after training finishes, covering whole-word accuracy, non-empty slot performance, per-slot accuracy across all six morphological slots, sequence validity, and runtime/step speed.
+   * **Exact & non-empty slot metrics—what they mean and why we keep them:**
+     * **`exact_match`:** Percentage of test verb forms where the entire predicted segmentation matches the gold segmentation across all positions (`93.55` in the example). *Why we keep it:* Tests strict end-to-end reliability—if even one character or slot boundary is off, the whole word fails.
+     * **`non_empty_slot_precision`, `non_empty_slot_recall`, and `non_empty_slot_f1`:** Precision, recall, and harmonic-mean F1 measured across non-empty morphological slots (`96.98`, `97.19`, and `97.08` in the example). *Why we keep them:* Summarizes overall morphological slot extraction quality without letting empty/unfilled slots mask real segmentation errors.
+   * **Per-slot accuracies (`slot_acc_*`)—what they mean and why we keep them:**
+     * **`slot_acc_prefix`, `slot_acc_person`, `slot_acc_version`, `slot_acc_root`, `slot_acc_pfsf`, `slot_acc_suffix`:** Accuracy broken down individually for each of the six Georgian verb slots (`prefix`, `person`, `version`, `root`, `pfsf`, `suffix`). *Why we keep them:* Shows *which* parts of the verb are easy or difficult—for example, `slot_acc_pfsf` (`99.05`) and `slot_acc_person` (`98.54`) are often higher than `slot_acc_root` (`94.53`) or `slot_acc_version` (`96.48`) because verb roots and version vowels carry more variation and ambiguity.
+   * **Sequence validity metrics—what they mean and why we keep them:**
+     * **`invalid_bio_transitions` and `invalid_transition_rate_pct`:** The count of adjacent-tag transitions that violate valid BIO structure (`16` in the example) and that count as a percentage (`0.05%`). *Why we keep them:* Shows how often the decoder produces structurally invalid tag sequences and lets you see directly whether enabling `use_crf` drives invalid transitions down toward zero.
+   * **Training & step timing metrics—what they mean and why we keep them:**
+     * **`total_train_time_sec`, `avg_step_time_ms`, and `total_steps`:** Total training wall time in seconds (`367.52`), average time per optimization step in milliseconds (`23.62`), and total steps taken (`15560`). *Why we keep them:* Helps you judge compute cost and runtime trade-offs when changing dataset size, `batch_size`, `epochs`, or `use_crf`.
 
 2. **`errors.csv` (Row-Level Error Log)**
    * **What it is:** A table of validation/test examples where the model's prediction did not match the target segmentation, including fields such as `form`, `gold_segmentation`, `pred_segmentation`, and `mismatched_slots`.
    * **Why we keep it:** Aggregate metrics tell you *how much* the model missed; `errors.csv` shows *what* actually went wrong on real words.
 
-3. **`history.json` / Training Log (Per-Epoch Curve)**
+3. **`history.json` / Training Log (Per-Epoch Numeric History)**
    * **What it is:** The recorded sequence of train/val losses and metrics across epochs for that run.
    * **Why we keep it:** Lets you check whether training stopped too early (`epochs = 3`), plateaued, or began overfitting before tuning hyperparameters.
 
-4. **`config.json` & Checkpoint (`best_model.pt` / model weights)**
+4. **`training_curves.png` (Training Curve Plot)**
+   * **What it is:** A visual chart plotting training and validation loss (and/or accuracy/F1) across epochs for that run.
+   * **Why we keep it:** Gives an instant visual read on convergence speed, overfitting onset, or noisy updates without scanning raw log lines.
+
+5. **`config.json` & Checkpoint (`best_model.pt` / model weights)**
    * **What they are:** `config.json` records the run's settings (`run_name`, hyperparameters, toggles); the checkpoint stores learned model parameters.
    * **Why we keep it:** Preserves reproducibility so you know *exact* conditions behind any metric or `errors.csv` file—and lets downstream prediction/comparison steps load a consistent run.
-
-### What These Artifacts Tell Us About Strengths vs. Struggles
-* **Where the model does well:** High character/tag accuracy on frequent slots or common surface patterns, clean predictions on regular/short forms, and dropping `invalid_bio_transitions` once sequence constraints/CRF are active.
-* **Where the model struggles:** Low exact-match rates when multi-slot combinations must all be right at once; specific recurring `mismatched_slots` (such as `root`, `suffix`, or `version` boundaries); unseen verb stems under `split_dataset_by_verb_id`; or noisy/malformed rows before `filter_noisy_input_data` is enabled.
 
 ---
 
