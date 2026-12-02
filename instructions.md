@@ -70,8 +70,9 @@ To turn multi-character morphemes into per-character labels, we use **BIO taggin
 
 ## 4. Google Colab Survival Guide
 
-If you are new to Google Colab, keep these four tips handy:
+If you are new to Google Colab, keep these tips handy:
 
+* **Editing Cells Updates Memory Only After Re-Running:** Changing code inside a cell does **not** automatically update Python's memory. After editing a function or model class (like `split_dataset`, `filter_noisy_input_data`, `build_bio_vocabularies`, or `_BaseBioTagger`), press `Shift + Enter` on that edited cell first—and re-run any downstream cells that already created objects from old definitions (such as re-creating splits/datasets or re-initializing the model).
 * **Table of Contents (Left Sidebar → List icon):** Click the bulleted-list icon on the far-left edge to jump cleanly between notebook sections (`# LOAD`, `# MODEL AND DATA PIPELINE`, `# RUN`, `# PREDICT`).
 * **File Browser (Left Sidebar → Folder icon):** Click the folder icon to inspect saved CSVs, run logs, and model checkpoints in `/content/`. Click the **Refresh folder** icon if a newly generated file doesn't appear immediately.
 * **Running Cells:** Press `Shift + Enter` to run the active cell and advance, or click the Play button (`▶`) on the top-left of a cell. Always run cells top-to-bottom on a fresh session.
