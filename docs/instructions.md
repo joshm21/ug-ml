@@ -5,7 +5,7 @@ Welcome! In this workshop, you will build, inspect, debug, and iteratively impro
 ---
 
 ## Table of Contents
-See the left navigation bar.
+See the left navigation bar to jump between sections or search this document.
 
 ---
 
