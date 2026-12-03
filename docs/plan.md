@@ -1,61 +1,62 @@
 # Georgian Verb Morpheme Sequence Tagging Workshop Plan
 
-A hands-on Google Colab workshop teaching **sequence labeling** and **Linear-Chain Conditional Random Fields (CRF)** on Georgian verb morphemes (`prefix`, `person`, `version`, `root`, `pfsf`, `suffix`) for learners with minimal ML background[cite: 1, 2].
+A hands-on Google Colab workshop teaching **sequence labeling** and **Linear-Chain Conditional Random Fields (CRF)** on Georgian verb morphemes (`prefix`, `person`, `version`, `root`, `pfsf`, `suffix`) for learners with minimal ML background. It pairs a starter/completed Colab notebook workflow with `instructions.md` and local-first reference samples.
 
 ---
 
 ## Core Design & Notebook Conventions
 
-* **Single Colab Notebook**: Keep all code in one Colab notebook so learners focus on concepts rather than file wiring[cite: 2].
-* **Top-Level Cell Docstrings**: Every major cell opens with a docstring summarizing the contents[cite: 2].
-* **Commented Functions**: Concise inline comments explain non-obvious steps (masking, padding, span boundaries, tensor shapes)[cite: 2].
-* **`TODO` Comments**: Specific comments (e.g., `# TODO: ENCODE ...`, `# TODO: CLEAN ...`) mark every required edit or implementation block[cite: 2].
-* **STARTER & COMPLETED Notebooks**: Build and verify the **COMPLETED** notebook first, derive the **STARTER** notebook with focused `# TODO`s, and write `instructions.md` once both notebooks are finalized[cite: 2].
-* **Low-Boilerplate Experiments**: Optimization edits should be small, targeted changes in one place (plus setting a descriptive `run_name` for each run) so learners stay focused on cause and effect rather than plumbing[cite: 2].
+* **Single Colab Notebook**: Keep the core workflow in one Colab notebook (`LOAD`, `ENCODE`, `MODEL AND DATA PIPELINE`, `RUN`, `COMPARE`, `PREDICT`) so learners focus on concepts rather than file wiring.
+* **Top-Level Cell Docstrings**: Every major cell opens with a docstring summarizing its contents.
+* **Commented Functions**: Concise inline comments explain non-obvious steps (masking, padding, span boundaries, tensor shapes).
+* **`TODO` Comments**: Specific comments (such as `# TODO` in `ENCODE`) mark required edits or implementation blocks.
+* **STARTER & COMPLETED Notebooks**: Maintain both a **STARTER** notebook (with focused `# TODO`s) and a **COMPLETED** reference notebook aligned with `instructions.md`.
+* **Low-Boilerplate Experiments**: Keep experiment edits small and targeted (plus setting a descriptive `run_name` and optional `inspect_training_step`) so learners focus on cause and effect rather than plumbing.
 
 ---
 
 ## GitHub Companion Assets & Colab Resilience
 
-* **Source Data**: `words.tsv` and `forms.tsv` hosted on GitHub and pulled into Colab on startup[cite: 1, 2].
-* **Sample Artifacts Fallback**: Pre-generated sample run outputs hosted on GitHub in case a Colab runtime disconnects or learners want reference files[cite: 2].
-* **Timestamped Run Variables**: Learners set a `run_name` variable (prefixed automatically with a timestamp for chronological sorting) alongside simple experiment variables (`use_crf`, `epochs`, `learning_rate`, `inspect_training_step`), writing to `experiments/<timestamp>_<run_name>/` and appending to `experiments/summary_runs.csv`[cite: 1, 2].
+* **Source & Sample Assets**: Pull `data/` (`words.tsv`, `forms.tsv`), `samples/` (such as `samples/initial` and `samples/with_crf`), and `README.md` into Colab on startup via a shallow `git clone` with a direct-download fallback, while `README.md` points learners to `instructions.md`.
+* **Timestamped Run Folders**: Learners set `run_name` (prefixed automatically with a timestamp) alongside experiment knobs (`use_crf`, `epochs`, `learning_rate`, `batch_size`, `inspect_training_step`), saving outputs to `experiments/<timestamp>_<run_name>/`.
 
 ---
 
 ## Workshop Arc & Phases
 
-1. **Problem Intro & BIO Encoding (`encode_bio_sequence`)**: Introduce Georgian verb morpheme slots and sequence labeling, have learners implement `encode_bio_sequence` (with `decode_bio_sequence` provided), and verify against built-in checks to build intuition for the input data[cite: 1, 2].
-2. **Baseline Run & Artifact Walkthrough**: Run the baseline BiLSTM with default settings and `inspect_training_step = True`, inspect first/last step logs (`step_*_scores.csv`, weight updates), and read the generated artifacts (`metrics.json`, `history.json` / `training_curves.png`, `confusion_matrix.csv`, `errors.csv`)[cite: 1, 2].
-3. **Targeted Optimization Phase**: Make focused, few-line changes (renaming `run_name` each time) to test one hypothesis at a time and observe how metrics, curves, and errors shift[cite: 1, 2].
-4. **Cross-Run Comparison & Selection**: Compare logged runs in `summary_runs.csv` and `run_comparison.png`, weigh trade-offs (`exact_match` vs. `non_empty_slot_f1`, speed, invalid transitions), and run inference in `# PREDICT`[cite: 1, 2].
+1. **Implement Encoding & Baseline Run**: Implement `encode_bio_sequence` in `ENCODE`, run `LOAD`, `ENCODE`, and `MODEL AND DATA PIPELINE` step by step through `RUN` (`baseline_starter`), and read step-level logits/emissions, loss breakdowns, weight updates, and epoch logs.
+2. **Artifact Walkthrough**: Inspect `metrics.json`, `history.json` / `training_curves.png`, `errors.csv`, `confusion_matrix.csv`, and `step_*_scores.csv` (using `samples/initial` as a worked reference).
+3. **Iterative Fixes, CRF & Scaling Up**: Make focused, one-hypothesis-at-a-time edits across data splits, vocabularies, row filtering, verb metadata, hyperparameters, CRF decoding (`use_crf = True`), and full-dataset multi-epoch training (`full_data_5ep`).
+4. **Compare Runs & Test Predictions**: Compare runs via `COMPARE` / `metrics.json` (`non_empty_slot_f1`, `exact_match`, `total_train_time_sec`, invalid BIO transitions) and test custom Georgian verbs in `PREDICT` (`SAMPLE_VERBS`, `SELECTED_MODEL`).
 
 ---
 
 ## Optimization Experiments & Key Takeaways
 
-Each optimization step keeps code changes minimal and pairs a clear change with a single takeaway:
+Each step isolates one change with a clear takeaway:
 
-* **Split by `word_id` vs. Random Split**: Switch from a random row split to splitting by `word_id` (`split_dataset_by_verb_id`)[cite: 2].
-  * *Takeaway*: Splitting randomly leaks inflected forms of the same verb across train/val/test, overstating generalization to unseen verbs[cite: 2].
-* **Vocabulary Hygiene & Noisy Row Filtering**: Build vocabularies strictly from `train_df` and add simple filtering rules in `filter_noisy_input_data` based on `errors.csv`[cite: 1, 2].
-  * *Takeaway*: Eval data in vocabularies leaks information, and malformed/noisy rows corrupt training targets[cite: 2].
-* **Grammatical Metadata**: Enable `screeve`, `subject`, and `verb_class` embeddings (and optionally test zeroing/shuffling them)[cite: 1, 2].
-  * *Takeaway*: Grammatical context disambiguates morpheme spans across verb paradigms—and ablations verify whether features actually help[cite: 2].
-* **Learning Rate & Epochs**: Adjust `learning_rate` (e.g., `1e-2` vs. `3e-4`) and `epochs` in `# TRAIN`[cite: 1, 2].
-  * *Takeaway*: Too high a learning rate destabilizes updates, too low slows convergence, and too many epochs can overfit training verbs while validation F1 plateaus or drops[cite: 2].
-* **CRF Sequence Layer (`use_crf = True`)**: Toggle `use_crf = True` and inspect transition scores and invalid BIO transitions[cite: 1, 2].
-  * *Takeaway*: Independent per-token predictions can produce invalid tag transitions (like `O -> I-ROOT`), whereas a CRF models transition structure[cite: 2].
-* **Stretch — Dataset Size & Metric Trade-Offs**: Contrast a small training slice (e.g., `.head(200)`) against the full training set, and compare `exact_match` against `non_empty_slot_f1` on partial matches[cite: 2].
-  * *Takeaway*: More data expands root/affix/character coverage, and `non_empty_slot_f1` captures partial slot recovery that strict `exact_match` misses[cite: 2].
+* **Split by `verb_id` (`split_by_verb_id`)**: Switch from random row splitting to `split_dataset_by_verb_id` in `LOAD`.
+  * *Takeaway*: Random splits leak inflected forms of the same verb across train/val/test, inflating scores on unseen verbs.
+* **Train-Only Vocabularies (`train_only_vocab`)**: Build `vocab_source_df` strictly from `train_df` in `build_bio_vocabularies` rather than all splits combined.
+  * *Takeaway*: Fitting vocabularies on validation/test leaks held-out symbols and masks how `<UNK>` behaves on unseen inputs.
+* **Noisy Row Filtering (`clean_data`)**: Inspect `errors.csv` and refine `filter_noisy_input_data` in `LOAD` to drop blank, multi-word, or malformed segmentation rows.
+  * *Takeaway*: Noisy targets corrupt training and distort evaluation metrics.
+* **Grammatical Metadata (`with_metadata`)**: Remove `torch.zeros_like(...)` wrappers around `screeve_seq`, `subject_seq`, and `class_seq` in `_BaseBioTagger._encode_sequence_states`.
+  * *Takeaway*: Verb-level grammatical context helps disambiguate morpheme roles across inflections.
+* **Hyperparameters (`tuned_params`)**: Adjust `learning_rate` (e.g., `1e-3`) and `batch_size` (e.g., `32`) in `RUN`.
+  * *Takeaway*: Learning rate and batch size trade off update stability, convergence speed, and runtime per epoch/step.
+* **CRF Sequence Layer (`with_crf`)**: Set `use_crf = True` (and `inspect_training_step = True` to inspect transition weights) in `RUN`.
+  * *Takeaway*: Modeling adjacent tag transitions reduces invalid BIO transitions and boundary confusions compared to independent per-character scoring.
+* **Scaling Up (`full_data_5ep`)**: Remove the `.head(1000)` cap in `LOAD` and increase `epochs` (e.g., `5`) in `RUN`.
+  * *Takeaway*: More training verbs and epochs improve generalization to unseen roots at the cost of longer training time.
 
 ---
 
-## Artifact Reading Guide (Used After Baseline & During Optimization)
+## Artifact Reading Guide
 
-* **`metrics.json`**: Compare strict whole-verb accuracy (`exact_match`), populated-slot accuracy (`non_empty_slot_f1`), and invalid BIO transitions before picking the next tweak[cite: 2].
-* **`history.json` & `training_curves.png`**: Check loss and validation F1 across epochs to spot underfitting, smooth convergence, or overfitting[cite: 1, 2].
-* **`confusion_matrix.csv`**: Find the top off-diagonal `(gold_tag, pred_tag)` confusions to guide targeted fixes (e.g., `use_crf = True` for boundary errors vs. data/metadata tweaks for slot errors)[cite: 1, 2].
-* **`errors.csv`**: Group mismatches by `mismatched_slots` and surface forms to spot recurring morpheme mistakes or noisy rows[cite: 1, 2].
-* **`step_*_scores.csv` & `step_*_transitions.csv`**: Inspect character scores, `logsumexp - gold_score`, weight deltas, and CRF transition weights between first and last steps[cite: 1, 2].
-* **`summary_runs.csv` & `run_comparison.png`**: Compare runs side by side on quality, speed, and transition validity before selecting a checkpoint for `# PREDICT`[cite: 1, 2].
+* **`metrics.json`**: Check `config`, `exact_match`, `non_empty_slot_precision` / `non_empty_slot_recall` / `non_empty_slot_f1`, per-slot accuracies, timing/step counts, and `invalid_bio_transitions` / `invalid_transition_rate_pct`.
+* **`history.json` & `training_curves.png`**: Track `train_loss` and `val_f1` across epochs to spot underfitting, smooth learning, or late-epoch dips.
+* **`confusion_matrix.csv`**: Cross-check `gold_tag` rows against predicted BIO tag columns to spot specific tag confusions (and compare `samples/initial` vs. `samples/with_crf`).
+* **`errors.csv`**: Inspect `form`, `gold_segmentation`, `pred_segmentation`, and `mismatched_slots` to find recurring boundary mistakes or noisy rows.
+* **`step_first_step_scores.csv` & `step_last_step_scores.csv`**: Compare early vs. late character scores (`gold_score` and tag columns) alongside step loss and weight updates.
+* **`COMPARE` / `run_comparison.png`**: Compare runs side by side on `non_empty_slot_f1`, `exact_match`, `total_train_time_sec`, and BIO transition validity before picking `SELECTED_MODEL` in `PREDICT`.
