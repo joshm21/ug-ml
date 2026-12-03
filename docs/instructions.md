@@ -53,31 +53,33 @@ To turn multi-character morphemes into per-character labels, we use **BIO taggin
 ### Worked Examples: Input Form, Morpheme Slots & BIO Tags
 
 #### 1. `ვწერ` ("I write / am writing")
-* **Input form:** `ვწერ`
-* **Morpheme dictionary:** `{"prefix": "", "person": "ვ", "version": "", "root": "წერ", "pfsf": "", "suffix": ""}`
-* **Segmented form:** `-ვ--წერ--`
+- **Input form:** `ვწერ`
+- **Morpheme dictionary:** `{"prefix": "", "person": "ვ", "version": "", "root": "წერ", "pfsf": "", "suffix": ""}`
+- **Segmented form:** `-ვ--წერ--`
 
 | Character | `ვ` | `წ` | `ე` | `რ` |
 | :--- | :--- | :--- | :--- | :--- |
+| **Transliteration** | `v` | `ts'` | `e` | `r` |
 | **BIO Tag** | `B-PERSON` | `B-ROOT` | `I-ROOT` | `I-ROOT` |
 
-
 #### 2. `დაწერ` ("you will write")
-* **Input form:** `დაწერ`
-* **Morpheme dictionary:** `{"prefix": "და", "person": "", "version": "", "root": "წერ", "pfsf": "", "suffix": ""}`
-* **Segmented form:** `და---წერ--`
+- **Input form:** `დაწერ`
+- **Morpheme dictionary:** `{"prefix": "და", "person": "", "version": "", "root": "წერ", "pfsf": "", "suffix": ""}`
+- **Segmented form:** `და---წერ--`
 
 | Character | `დ` | `ა` | `წ` | `ე` | `რ` |
-| :--- | :--- | :--- | :--- | :--- |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Transliteration** | `d` | `a` | `ts'` | `e` | `r` |
 | **BIO Tag** | `B-PREFIX` | `I-PREFIX` | `B-ROOT` | `I-ROOT` | `I-ROOT` |
 
 #### 3. `გავაკეთებდი` ("I would do/make it")
-* **Input form:** `გავაკეთებდი`
-* **Morpheme dictionary:** `{"prefix": "გა", "person": "ვ", "version": "ა", "root": "კეთ", "pfsf": "ებ", "suffix": "დი"}`
-* **Segmented form:** `გა-ვ-ა-კეთ-ებ-დი`
+- **Input form:** `გავაკეთებდი`
+- **Morpheme dictionary:** `{"prefix": "გა", "person": "ვ", "version": "ა", "root": "კეთ", "pfsf": "ებ", "suffix": "დი"}`
+- **Segmented form:** `გა-ვ-ა-კეთ-ებ-დი`
 
 | Character | `გ` | `ა` | `ვ` | `ა` | `კ` | `ე` | `თ` | `ე` | `ბ` | `დ` | `ი` |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Transliteration** | `g` | `a` | `v` | `a` | `k'` | `e` | `t` | `e` | `b` | `d` | `i` |
 | **BIO Tag** | `B-PREFIX` | `I-PREFIX` | `B-PERSON` | `B-VERSION` | `B-ROOT` | `I-ROOT` | `I-ROOT` | `B-PFSF` | `I-PFSF` | `B-SUFFIX` | `I-SUFFIX` |
 
 ---
@@ -124,15 +126,10 @@ If you are new to Google Colab, keep these tips handy:
 **Goal:** Implement the BIO sequence encoder first, run the notebook cells one by one through `RUN` to establish a working baseline (`run_name = "baseline_starter"`), and read both the step-level logits/scoring output and the end-of-epoch summaries.
 
 ### Step 1A: Implement `encode_bio_sequence`
-Before running the full pipeline, locate `encode_bio_sequence` in the `ENCODE` cell and complete its `# TODO` so each verb form's characters align with its 6 morphological slots (`prefix`, `person`, `version`, `root`, `pfsf`, `suffix`) in BIO format (`B-<SLOT>`, `I-<SLOT>`, or `O`). See the Worked Examples below.
+Before running the full pipeline, locate `encode_bio_sequence` in the `ENCODE` cell and complete its `# TODO` so each verb form's characters align with its 6 morphological slots (`prefix`, `person`, `version`, `root`, `pfsf`, `suffix`) in BIO format (`B-<SLOT>`, `I-<SLOT>`, or `O`). Your function should return a list of characters and a list of BIO-tags. See the [examples](?id=worked-examples-input-form-morpheme-slots-amp-bio-tags).
 * **Purpose:** Every training batch and evaluation metric depends on clean character-to-tag alignment—getting `encode_bio_sequence` right early prevents downstream shape or label mismatches.
 * **Quick check after editing:** Re-run the `ENCODE` cell (`Shift + Enter`) and ensure all the tests pass in the printed output.
 
-#### Worked Examples for `encode_bio_sequence`
-
-* **Simple person + root (`"ვწერ"`):** `{"person": "ვ", "root": "წერ"}` maps to characters `['ვ', 'წ', 'ე', 'რ']` and tags `['B-PERSON', 'B-ROOT', 'I-ROOT', 'I-ROOT']` (`'ვ'` starts `PERSON`, `'წ'` starts `ROOT`, and `'ე'`, `'რ'` continue `ROOT`).
-* **Prefix + root (`"დაწერ"`):** `{"prefix": "და", "root": "წერ"}` maps to `['დ', 'ა', 'წ', 'ე', 'რ']` and `['B-PREFIX', 'I-PREFIX', 'B-ROOT', 'I-ROOT', 'I-ROOT']` (`'დ'` starts `PREFIX`, `'ა'` continues `PREFIX`, then `'წერ'` starts and continues `ROOT`).
-* **Full 6-slot verb (`"გავაკეთებდი"`):** `{"prefix": "გა", "person": "ვ", "version": "ა", "root": "კეთ", "pfsf": "ებ", "suffix": "დი"}` aligns each slot across all 11 characters: `['B-PREFIX', 'I-PREFIX', 'B-PERSON', 'B-VERSION', 'B-ROOT', 'I-ROOT', 'I-ROOT', 'B-PFSF', 'I-PFSF', 'B-SUFFIX', 'I-SUFFIX']`.
 
 ### Step 1B: Run Notebook Cells One by One Through `RUN`
 Work top-to-bottom and run each cell up until `RUN` **one at a time** (`Shift + Enter`) rather than clicking "Run all". Each cell has a description of the contents at the top. Some cells also print output so you can understand quickly what is going on without reading every line carefully:
