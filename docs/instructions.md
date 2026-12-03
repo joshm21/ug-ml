@@ -140,9 +140,9 @@ Work top-to-bottom and run each cell up until `RUN` **one at a time** (`Shift + 
 * **ENCODE**: checks that the encoding and decoding functions work as expected for 3 given input forms and attributes. If any test fails, correct your `encode_bio_sequence` function until all tests pass. If you get stuck, ask for help or copy the code from the [Completed Reference Notebook](https://colab.research.google.com/drive/1MR_8zCVxuHfhuFoG6wIcSJ8iJdyZW5j_?usp=sharing).
 * **MODEL & DATA PIPELINE**: shows how the input data is transformed from characters into numbers for training. Within a batch of verbs, all are padded to be the same length as the longest verb.
 
-> **Want to see real numbers first?** If the terms below feel abstract at first glance, jump ahead to **Step 1E** for a full, concrete example output—then come back here as you read your own training logs.
 
 ### Step 1C: Reading the Training Step (`characters x labels` Logits & Scoring Lines)
+> **Want to see real numbers first?** If the terms below feel abstract at first glance, jump ahead to **Step 1E** for a full, concrete example output—then come back here as you read your own training logs.
 During inspection/training steps, the notebook prints a **`characters x labels` logits table** followed by a **loss breakdown and weight-update line**:
 - **`characters x labels` logits table:**
   - **Rows = characters** in the verb sequence.
@@ -377,13 +377,13 @@ form           gold_segmentation   pred_segmentation    mismatched_slots
 
 #### 4. `confusion_matrix.csv` — Where Tags Get Mixed Up
 ```text
-gold_tag   B-PERSON  B-PFSF  B-PREFIX  B-ROOT  B-SUFFIX  B-VERSION  I-PREFIX  I-ROOT  I-SUFFIX
-B-ROOT           99       0         0    3715         0          1         4      65        10
-B-PREFIX          0       0      2138         0         0         58         0       0         0
-I-PREFIX          0       0         4        91         0         26      2564      21         0
-I-ROOT            0      10         0        73        36         56        14   11309        40
+gold_tag   B-PERSON  B-PFSF  B-PREFIX  B-ROOT
+B-PERSON       1738       0        18       0
+B-PFSF            0    2409         0       0
+B-PREFIX          0       0      2138       0
+B-ROOT           99       0         0    3715
 ```
-* **Specific tag confusions:** Most boundary tags land on the diagonal (`B-ROOT` gets `3715` right, `I-ROOT` gets `11309` right), while key confusions show up off-diagonal—such as `B-ROOT` confused with `B-PERSON` (`99`) or `I-ROOT` (`65`), `B-PREFIX` with `B-VERSION` (`58`), and `I-PREFIX` with `B-ROOT` (`91`).
+- **Specific tag confusions:** Diagonal counts are strong across these tags (`1738` for `B-PERSON`, `2409` for `B-PFSF`, `2138` for `B-PREFIX`, and `3715` for `B-ROOT`), with `B-ROOT` misclassified as `B-PERSON` (`99`) and `B-PERSON` misclassified as `B-PREFIX` (`18`) in this slice.
 
 #### 5. `step_first_step_scores.csv` & `step_last_step_scores.csv` — Logits Before vs. After Training
 ```text
@@ -410,22 +410,23 @@ In each step below, make **only** the targeted change for that step first so you
   - **Test:** The final untouched benchmark evaluated after training. Grouping by `verb_id` holds out entire verbs in validation/test so the model is tested on **unseen verbs**, not just unseen inflections of verbs it already memorized.
 - **Rerun:** Update the cell, set `run_name` in `RUN` to `split_by_verb_id`, and rerun `RUN`. *(Expect scores to drop—that's a more honest baseline on unseen verbs.)*
 
-### Step 3B: Filter Noisy Input Data (`filter_noisy_input_data`)
-- **Where to look:** `filter_noisy_input_data` (`LOAD` cell).
-- **What to do:** Inspect `errors.csv` in the `experiments` folder. Do you notice any bad input data? Using what you find, update `filter_noisy_input_data`. If you need a hint, see the docstring comment in the filter function.
-- **Why:** As you saw in `errors.csv`, malformed or unsegmented rows create noisy targets and skew evaluation metrics.
-- **Rerun:** Update the cell, set `run_name` in `RUN` to `clean_data`, and rerun `RUN`.
-
-### Step 3C: Eliminate Vocabulary Leakage (`build_bio_vocabularies`)
+### Step 3B: Eliminate Vocabulary Leakage (`build_bio_vocabularies`)
 - **Where to look:** `build_bio_vocabularies` (`MODEL AND DATA PIPELINE` cell).
 - **What to do:** Build `vocab_source_df` strictly from `train_df` instead of combining `train_df`, `val_df`, and `test_df`.
 - **What vocabularies are & why this matters:** A **vocabulary** is the lookup table mapping characters, tags, or metadata values to integer IDs for the model (with `<UNK>` for unseen items). Fitting on validation/test introduces **data leakage** from held-out splits into the training setup and hides how `<UNK>` handles genuinely unseen symbols at evaluation time.
 - **Rerun:** Update the cell, set `run_name` in `RUN` to `train_only_vocab`, and rerun `RUN`.
 
+### Step 3C: Filter Noisy Input Data (`filter_noisy_input_data`)
+- **Where to look:** `filter_noisy_input_data` (`LOAD` cell).
+- **What to do:** Inspect `errors.csv` in the `experiments` folder. Do you notice any bad input data? Using what you find, update `filter_noisy_input_data`. If you need a hint, see the docstring comment in the filter function.
+- **Why:** As you saw in `errors.csv`, malformed or unsegmented rows create noisy targets and skew evaluation metrics.
+- **Rerun:** Update the cell, set `run_name` in `RUN` to `clean_data`, and rerun `RUN`.
+
+
 ### Step 3D: Enable Verb Grammatical Metadata (`_BaseBioTagger._encode_sequence_states`)
 - **Where to look:** `_BaseBioTagger._encode_sequence_states` (`MODEL AND DATA PIPELINE` cell).
 - **What to do:** Remove the outer `torch.zeros_like(...)` wrappers around `screeve_seq`, `subject_seq`, and `class_seq`.
-- **Why:** Characters alone can be ambiguous (for example, telling a version vowel apart from a root-initial vowel). Giving the model screeve, subject agreement, and verb class adds grammatical context so it can disambiguate slots more reliably. Giving the model more context can often help.
+- **Why:** Characters alone can be ambiguous (for example, telling a version vowel apart from a root-initial vowel). Giving the model screeve, subject agreement, and verb class adds grammatical context so it can disambiguate slots more reliably.
 - **Rerun:** Update the cell, set `run_name` in `RUN` to `with_metadata`, and rerun `RUN`.
 
 ### Step 3E: Hyperparameters
@@ -444,7 +445,7 @@ In each step below, make **only** the targeted change for that step first so you
 ### Step 3F: Enable CRF Layer
 - **Where to look:** `RUN` cell.
 - **What to do:** Set `use_crf = True` in `RUN` and `inspect_training_step = True` so you can see the CRF transition table in action.
-- **What the CRF transition table does:** A **Conditional Random Field (CRF)** builds on top of the per-character **emission scores** (the character-by-tag logits from the network, which score each character/tag pair on its own). Instead of scoring every character in isolation, the CRF adds **transition scores** (`from_tag -> to_tag`) between adjacent characters and scores the **whole-word tag sequence** together. In Georgian BIO tagging, valid structure rules apply—such as `I-<SLOT>` continuing a matching slot and slots generally progressing in order (`prefix` -> `person` -> `version` -> `root` -> `pfsf` -> `suffix`)—and rather than hardcoding them, the CRF **learns transition weights from training data** to reward valid sequence flow and penalize awkward jumps.
+- **What the CRF transition table does:** A **Conditional Random Field (CRF)** builds on top of the per-character **emission scores** (the character-by-tag logits from the network, which score each character/tag pair on its own). Instead of scoring every character in isolation, the CRF adds **transition scores** (`from_tag -> to_tag`) between adjacent characters and scores the **whole-word tag sequence** together. In Georgian BIO tagging, valid structure rules apply—such as `I-<SLOT_X>` always coming after `B-<SLOT_X>` and slots always progressing in order (`prefix` -> `person` -> `version` -> `root` -> `pfsf` -> `suffix`). Rather than hardcoding these rules, the CRF **learns transition weights from training data** to reward valid sequence flow and penalize impossible jumps.
 - **Worked example—reading the transition table in a CRF run (`samples/with_crf` folder):**
 
 ```text
@@ -577,13 +578,22 @@ Key transitions from [last_step] CRF Transition Table (from_tag -> to_tag):
 ```
 - **At `[first_step]` (untrained transitions):** Every cell in the transition table is tiny (`-0.099` to `+0.096`), so the model has not yet learned transition preferences or slot ordering.
 - **At `[last_step]` (learned transition structure without hardcoding):** The model has learned positive scores for continuing or advancing into valid next slots (`B-PREFIX -> I-PREFIX` `+0.389`, `B-ROOT -> I-ROOT` `+0.571`, `I-ROOT -> B-PFSF` `+0.316`, `I-ROOT -> B-SUFFIX` `+0.410`, `B-SUFFIX -> I-SUFFIX` `+0.813`) and negative scores against jumping straight into an `I-` tag of a different slot (`I-ROOT -> I-PFSF` `-1.179`, `I-ROOT -> I-SUFFIX` `-1.140`) or repeating a `B-` tag (`B-SUFFIX -> B-SUFFIX` `-1.451`).
-- **Effect in test metrics:** Comparing this run (`exact_match: 92.71`, `non_empty_slot_f1: 96.63`, `invalid_bio_transitions: 29` / `0.08%`) against the earlier non-CRF run (`exact_match: 89.88`, `non_empty_slot_f1: 95.37`, `invalid_bio_transitions: 155` / `0.45%`) shows both higher accuracy and a sharp drop in invalid BIO transitions.
-- **Effect in confusion matrix (without CRF vs. with CRF, see `samples/initial` and `samples/with_crf` folders for `confusion_matrix.csv`):** Across `38,064` total test character positions, total off-diagonal mistakes drop from `875` (without CRF) to `740` (with CRF), with major reductions on tricky boundary/slot confusions:
-  - `B-ROOT -> B-PERSON`: drops from `99` to `48` (`-51`)
-  - `I-ROOT -> I-SUFFIX`: drops from `40` to `12` (`-28`)
-  - `I-ROOT -> B-VERSION`: drops from `56` to `30` (`-26`)
-  - `I-PREFIX -> B-ROOT`: drops from `91` to `75` (`-16`)
-  - `B-PERSON -> B-PREFIX`: drops from `18` to `7` (`-11`)
+- Adding a CRF layer enforces valid BIO label transitions across neighboring characters rather than predicting each position independently. Across **38,064** test characters, off-diagonal errors fall from **875** (`samples/initial`) to **740** (`samples/with_crf`), improving sequence exact match and slot F1 while removing invalid transitions and major boundary confusions. See `confusion_matrix.csv` in each sample folder for full matrices.
+
+| Metric | Without CRF (`samples/initial`) | With CRF (`samples/with_crf`) | Change |
+| :--- | :---: | :---: | :---: |
+| `exact_match` | `89.88%` | `92.71%` | `+2.83%` |
+| `non_empty_slot_f1` | `95.37%` | `96.63%` | `+1.26%` |
+| Invalid BIO transitions | `155` (`0.45%`) | `29` (`0.08%`) | `-126` (`-81%`) |
+| Total off-diagonal errors | `875` | `740` | `-135` (`-15%`) |
+
+| Tag Confusion (`gold -> pred`) | Without CRF | With CRF | Delta |
+| :--- | :---: | :---: | :---: |
+| `B-ROOT -> B-PERSON` | `99` | `48` | `-51` (`-51.5%`) |
+| `I-ROOT -> I-SUFFIX` | `40` | `12` | `-28` (`-70.0%`) |
+| `I-ROOT -> B-VERSION` | `56` | `30` | `-26` (`-46.4%`) |
+| `I-PREFIX -> B-ROOT` | `91` | `75` | `-16` (`-17.6%`) |
+| `B-PERSON -> B-PREFIX` | `18` | `7` | `-11` (`-61.1%`) |
 - **Rerun:** Set `run_name` in `RUN` to `with_crf` and rerun `RUN`.
 
 
@@ -598,13 +608,14 @@ Key transitions from [last_step] CRF Transition Table (from_tag -> to_tag):
 ## 8. Phase 4: Compare Runs & Test Predictions
 
 1. **Compare runs side by side:** Run the `COMPARE` cell (or compare `metrics.json` across your `experiments/<run_name>/` folders) to inspect the printed table and the three-panel chart showing **Slot F1**, **Exact Match**, and **Training Time** across runs:
+   - `baseline_starter`: The initial training run.
    - `split_by_verb_id`: Switches from random row splits to grouping by `verb_id`. *Expected impact:* Lower, more honest scores on unseen verbs because inflected siblings are no longer leaked across splits.
-   - `clean_data`: Filters out blank, multi-word, and malformed segmentation rows. *Expected impact:* Cleaner training targets and more reliable evaluation metrics with structural noise removed.
    - `train_only_vocab`: Builds vocabularies strictly from `train_df` instead of all splits combined. *Expected impact:* Prevents vocabulary leakage and exercises `<UNK>` handling on unseen symbols, potentially slightly lowering or stabilizing scores.
+   - `clean_data`: Filters out blank, multi-word, and malformed segmentation rows. *Expected impact:* Cleaner training targets and more reliable evaluation metrics with structural noise removed.
    - `with_metadata`: Enables `screeve`, `subject`, and `verb_class` features. *Expected impact:* Better slot disambiguation from grammatical context, with a small compute cost.
    - `tuned_params`: Adjusts `learning_rate` and `batch_size`. *Expected impact:* Smoother convergence or faster step/epoch timing depending on the chosen values.
    - `with_crf`: Enables CRF sequence decoding (`use_crf = True`). *Expected impact:* Fewer invalid BIO transitions and stronger sequence consistency, with higher per-step/total training time.
-   - `full_data_5ep` (or your full-data / epoch run name): Removes the row cap to train on the full cleaned dataset across more epochs. *Expected impact:* Better generalization to unseen roots and higher accuracy/exact match, at the cost of longer training time.
+   - `full_data_5ep`: Removes the row cap to train on the full cleaned dataset across more epochs. *Expected impact:* Better generalization to unseen roots and higher accuracy/exact match, at the cost of longer training time.
    - *How to read the comparison:* Compare gains in `non_empty_slot_f1` and `exact_match` against `total_train_time_sec` at each step.
 
 2. **Try custom verbs in `PREDICT`:**
@@ -621,4 +632,4 @@ By walking from `baseline_starter` through `full_data_5ep` and testing custom ve
 3. **Preventing leakage & cleaning data:** Grouping splits by `verb_id`, filtering noisy rows, and building vocabularies from training data alone so metrics reflect real generalization.
 4. **Adding context, structure & scale:** Combining grammatical verb metadata, CRF sequence transitions, tuned hyperparameters, and full-dataset training—and weighing accuracy gains against compute cost.
 
-Thanks for joining!
+# Thanks for joining!
