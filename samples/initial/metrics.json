@@ -1,0 +1,27 @@
+{
+  "run_name": "20261203_062155_my_run_name",
+  "config": {
+    "use_crf": false,
+    "epochs": 3,
+    "batch_size": 16,
+    "learning_rate": 0.001,
+    "seed": 42
+  },
+  "metrics": {
+    "exact_match": 89.88,
+    "non_empty_slot_precision": 95.05,
+    "non_empty_slot_recall": 95.7,
+    "non_empty_slot_f1": 95.37,
+    "slot_acc_prefix": 95.04,
+    "slot_acc_person": 96.51,
+    "slot_acc_version": 95.12,
+    "slot_acc_root": 91.76,
+    "slot_acc_pfsf": 98.56,
+    "slot_acc_suffix": 97.51,
+    "total_train_time_sec": 117.11,
+    "avg_step_time_ms": 20.07,
+    "total_steps": 5835,
+    "invalid_bio_transitions": 155,
+    "invalid_transition_rate_pct": 0.45
+  }
+}
