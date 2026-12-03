@@ -5,14 +5,7 @@ Welcome! In this workshop, you will build, inspect, debug, and iteratively impro
 ---
 
 ## Table of Contents
-1. [Workshop Overview & Goals](#1-workshop-overview--goals)
-2. [Quick Background: Sequence Labeling & BIO Tagging](#2-quick-background-sequence-labeling--bio-tagging)
-3. [Links & Where to Get Help](#3-links--where-to-get-help)
-4. [Google Colab Survival Guide](#4-google-colab-survival-guide)
-5. [Phase 1: Run the Baseline & Inspect Training](#5-phase-1-run-the-baseline--inspect-training)
-6. [Phase 2: Interpret Your Artifacts](#6-phase-2-interpret-your-artifacts)
-7. [Phase 3: Targeted Experiments & Optimization](#7-phase-3-targeted-experiments--optimization)
-8. [Phase 4: Compare Runs & Wrap Up](#8-phase-4-compare-runs--wrap-up)
+See the left navigation bar.
 
 ---
 
