@@ -94,7 +94,7 @@ To turn multi-character morphemes into per-character labels, we use **BIO taggin
 ## 3. Links & Where to Get Help
 
 * **Stuck, confused, or hit an error?** Raise your hand or just ask **Josh**—no question is too small!
-* [Starter Notebook (Open in Colab)](): Open this, File > Save a copy in Drive
+* [Starter Notebook (Open in Colab)](https://colab.research.google.com/drive/1wGNxS2s9quBQpBAfzLYN_ifzsBJjgIUD?usp=sharing): Open this, File > Save a copy in Drive
 * [Completed Reference Notebook (Open in Colab)](https://colab.research.google.com/drive/1MR_8zCVxuHfhuFoG6wIcSJ8iJdyZW5j_?usp=sharing): Use this to check your code and edits against a completed notebook.
 * [GitHub Repository](https://github.com/joshm21/ug-ml/): See all code, files, and instructions.
 * [Source Dataset](https://github.com/joshm21/ug-ml/tree/main/data): Inspect the source dataset from [Open Georgian](https://kartu-pro.github.io/resources/open-georgian/).
