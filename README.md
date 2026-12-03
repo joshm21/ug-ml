@@ -4,4 +4,4 @@
 
 Hands-on Colab workshop on character-level BIO tagging and CRF sequence labeling for Georgian verb morphology.
 
-- **Workshop Instructions:** [instructions.md](https://joshm21.github.io/ug-ml/)
+- **Workshop Instructions:** [https://joshm21.github.io/ug-ml/](https://joshm21.github.io/ug-ml/)
