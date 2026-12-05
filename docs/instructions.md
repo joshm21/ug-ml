@@ -408,7 +408,10 @@ form           gold_segmentation   pred_segmentation    mismatched_slots
 აღწევ         --ა-ღწ-ევ-         ა---ღწ-ევ-           prefix,version
 ვვარცხნი      -ვ--ვარცხნ-ი-      -ვვ-ა-რცხნ-ი-        person,version,root
 ```
-* **Recurring failure patterns:** Across `394` error rows, `root,suffix` (`72` cases) and `prefix,version` (`56` cases) lead the list. In `ვატყობინებთ`, `'ნ'` shifts from the root (`ტყობინ`) into the suffix (`ნთ`); in `აღწევ`, `'ა'` is predicted as a prefix rather than version; and in `ვვარცხნი`, `'ვ'` and `'ა'` are split differently across person, version, and root.
+- **Recurring failure patterns:** Across `394` error rows, `root,suffix` (`72` cases) and `prefix,version` (`56` cases) lead the list. Because the baseline model predicts each character's tag independently (without CRF sequence rules), a character can jump straight into a new slot tag rather than smoothly following the 6-slot order (`prefix -> person -> version -> root -> pfsf -> suffix`):
+  - **`ვატყობინებთ` (`root,suffix`):** Gold is `root="ტყობინ"`, `pfsf="ებ"`, `suffix="თ"`. The model predicts `root="ტყობი"`, leaves `pfsf` empty (`""`), and puts `"ნთ"` in `suffix`—showing `'ნ'` jumping straight into the `suffix` tag rather than continuing `root` or passing through `pfsf`.
+  - **`აღწევ` (`prefix,version`):** Gold has an empty `prefix` (`""`) and `version="ა"`. The model puts `"ა"` in `prefix` and leaves `version` empty (`""`), mistaking the initial vowel for a prefix.
+  - **`ვვარცხნი` (`person,version,root`):** Gold has `person="ვ"`, `version=""`, `root="ვარცხნ"`. The model groups `"ვვ"` into `person`, `"ა"` into `version`, and `"რცხნ"` into `root`, shifting slot boundaries across the start of the word.[cite: 1]
 
 #### 4. `confusion_matrix.csv` — Where Tags Get Mixed Up
 ```text
