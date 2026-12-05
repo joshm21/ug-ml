@@ -101,8 +101,8 @@ To turn multi-character morphemes into per-character labels, we use **BIO taggin
 
 If you are new to Google Colab, keep these tips handy:
 
-* **Editing Cells Updates Memory Only After Re-Running:** Changing code inside a cell does **not** automatically update Python's memory. After editing a function or model class (like `split_dataset`, `filter_noisy_input_data`, `build_bio_vocabularies`, or `_BaseBioTagger`), press `Shift + Enter` on that edited cell first—and re-run any downstream cells that already created objects from old definitions (such as re-creating splits/datasets or re-initializing the model).
-* **Table of Contents (Left Sidebar → List icon):** Click the bulleted-list icon on the far-left edge to jump cleanly between notebook sections (`# LOAD`, `# MODEL AND DATA PIPELINE`, `RUN`, `# PREDICT`).
+* **Editing Cells Updates Memory Only After Re-Running:** Changing code inside a cell does **not** automatically update Python's memory. After editing a function or model class, press `Shift + Enter` on that edited cell first—and re-run any downstream cells that already created objects from old definitions (such as re-creating splits/datasets or re-initializing the model).
+* **Table of Contents (Left Sidebar → List icon):** Click the bulleted-list icon on the far-left edge to jump cleanly between notebook sections.
 * **File Browser (Left Sidebar → Folder icon):** Click the folder icon to inspect saved CSVs, run logs, and model checkpoints in `/content/`. Click the **Refresh folder** icon if a newly generated file doesn't appear immediately.
 * **Running Cells:** Press `Shift + Enter` to run the active cell and advance, or click the Play button (`▶`) on the top-left of a cell. Always run cells top-to-bottom on a fresh session.
 * **Runtime Disconnects:** Colab runtimes reset after periods of inactivity (wiping `/content/` files).
@@ -119,7 +119,7 @@ If you are new to Google Colab, keep these tips handy:
 **Goal:** Implement the BIO sequence encoder first, run the notebook cells one by one through `RUN` to establish a working baseline (`run_name = "baseline_starter"`), and read both the step-level logits/scoring output and the end-of-epoch summaries.
 
 ### Step 1A: Implement `encode_bio_sequence`
-Before running the full pipeline, locate `encode_bio_sequence` in the `ENCODE` cell and complete its `# TODO` so each verb form's characters align with its 6 morphological slots (`prefix`, `person`, `version`, `root`, `pfsf`, `suffix`) in BIO format (`B-<SLOT>`, `I-<SLOT>`, or `O`). Your function should return a list of characters and a list of BIO-tags. See the [examples](?id=worked-examples-input-form-morpheme-slots-amp-bio-tags).
+Before running the full pipeline, locate `encode_bio_sequence` in the `ENCODE` cell and complete its `# TODO` so each verb form's characters align with its 6 morphological slots (`prefix`, `person`, `version`, `root`, `pfsf`, `suffix`) in BIO format (`B-<SLOT>`, `I-<SLOT>`, or `O`). Your function receives a form and dictionary of morphological tags; it should then return a list of form characters and a list of BIO-tags. See the [examples](?id=worked-examples-input-form-morpheme-slots-amp-bio-tags).
 * **Purpose:** Every training batch and evaluation metric depends on clean character-to-tag alignment—getting `encode_bio_sequence` right early prevents downstream shape or label mismatches.
 * **Quick check after editing:** Re-run the `ENCODE` cell (`Shift + Enter`) and ensure all the tests pass in the printed output.
 
@@ -129,6 +129,9 @@ Work top-to-bottom and run each cell up until `RUN` **one at a time** (`Shift + 
 * **LOAD**: shows how many rows were loaded, how many remain after filtering out bad data, and the split sizes between train, validation, and test sets. It also shows one sample row.
 * **ENCODE**: checks that the encoding and decoding functions work as expected for 3 given input forms and attributes. If any test fails, correct your `encode_bio_sequence` function until all tests pass. If you get stuck, ask for help or copy the code from the [Completed Reference Notebook](https://colab.research.google.com/drive/1MR_8zCVxuHfhuFoG6wIcSJ8iJdyZW5j_?usp=sharing).
 * **MODEL & DATA PIPELINE**: shows how the input data is transformed from characters into numbers for training. Within a batch of verbs, all are padded to be the same length as the longest verb.
+* **EVALUATE**: Defines the functions for calculating metrics, generating plots, and understanding how the model is performing.
+* **TRAIN**: Sets up a full training run.
+* **RUN**: Runs training with adjustable parameters and prints and saves evaluation metrics.
 
 
 ### Step 1C: Reading the Training Step (`characters x labels` Logits & Scoring Lines)
@@ -317,18 +320,60 @@ Test metrics:
 * **`metrics.json`:** Saves the run's configuration and quantitative test results so you can compare experiments side by side:
   * **`config`:** Records the settings used for the run (`use_crf`, `epochs`, `batch_size`, `learning_rate`, `seed`) so you always know how a score was produced.
   * **`exact_match`:** Percentage of entire verb forms where *every single character's* predicted BIO tag matches the gold segmentation—strict because even one misplaced boundary fails the whole word.
-  * **`non_empty_slot_precision`, `non_empty_slot_recall`, `non_empty_slot_f1`:** Measures slot-level segmentation quality across non-empty morpheme slots (`precision` = how often predicted slots are actually right; `recall` = how many true slots the model finds; `f1` = balanced harmonic mean of precision and recall).
+  * **`non_empty_slot_precision`, `non_empty_slot_recall`, `non_empty_slot_f1`:** Measures how accurately the model fills and labels non-empty morpheme slots (ignoring empty-to-empty matches so mostly-empty slots don't inflate scores):
+    * **What `TP`, `FP`, and `FN` mean here:**
+      * **True Positive (`TP`):** A non-empty slot where the predicted morpheme matches the gold morpheme.
+      * **False Positive (`FP`):** The model predicts a non-empty morpheme when the gold slot is empty—or predicts the *wrong* morpheme in a non-empty slot (which also counts as an `FN`).
+      * **False Negative (`FN`):** The gold slot is non-empty, but the model leaves it empty—or predicts the *wrong* morpheme in that slot (which also counts as an `FP`).
+    * **Precision (`TP / (TP + FP)`):** Share of predicted non-empty slots that are actually right.
+    * **Recall (`TP / (TP + FN)`):** Share of true non-empty slots the model finds.
+    * **F1 (`2 * P * R / (P + R)`):** Harmonic mean of precision and recall, rewarding balance over guessing too little or too much.
+    * You can see a worked example in the next section.
   * **`slot_acc_prefix`, `slot_acc_person`, `slot_acc_version`, `slot_acc_root`, `slot_acc_pfsf`, `slot_acc_suffix`:** Per-slot accuracy on each of the six Georgian verb slots, showing which morphemes the model handles easily (like regular `pfsf` or `suffix` endings) versus which are trickier (often `root` due to stem variation).
   * **`total_train_time_sec`, `avg_step_time_ms`, `total_steps`:** Measures compute cost—total training seconds, average milliseconds per training step, and total optimizer steps taken.
-  * **`invalid_bio_transitions` & `invalid_transition_rate_pct`:** Count and percentage of adjacent character tag pairs that violate valid BIO structure (for instance, jumping straight into an `I-<SLOT>` without starting that slot with `B-<SLOT>`).
+  * **`invalid_bio_transitions` & `invalid_transition_rate_pct`:** Count and percentage of adjacent character tag pairs that violate valid BIO structure (for instance, jumping straight into an `I-<SLOT_X>` without starting that slot with `B-<SLOT_X>`).
 * **`history.json` & `training_curves.png`:** Store epoch-by-epoch numeric histories (`epoch`, `train_loss`, `val_f1`) and plot them side by side.
 * **`errors.csv`:** Lists test examples where predicted segmentation differed from gold segmentation (`form`, `gold_segmentation`, `pred_segmentation`, `mismatched_slots`).
 * **`confusion_matrix.csv`:** Cross-tabulates true (`gold_tag`) labels against predicted BIO tag columns across characters.
 * **Step inspection files (`step_first_step_scores.csv`, `step_last_step_scores.csv`):** Capture per-character tag scores (`gold_score` and label columns) at the start and end of training.
 
+### Sample Precision, Recall, and F1 Calculation
+
+* **Sample `non_empty_slot_prf` calculation:** Empty-to-empty slots are excluded. Notice that predicting a different non-empty morpheme in a slot (`"კეთ"` vs. `"კეთე"`) adds **both** an `FP` and an `FN`.
+
+  | Slot | Gold | Predicted | Result | Why |
+  | :--- | :--- | :--- | :---: | :--- |
+  | `prefix` | `"გა"` | `"გა"` | `TP` | Exact match on non-empty slot |
+  | `person` | `"ვ"` | `"ვ"` | `TP` | Exact match on non-empty slot |
+  | `version` | `"ა"` | `""` | `FN` | Missed a true non-empty morpheme |
+  | `root` | `"კეთ"` | `"კეთე"` | `FP`, `FN` | Wrong morpheme in non-empty slot (`"ე"` pulled into root; counts as both `FP` and `FN`) |
+  | `pfsf` | `"ებ"` | `"ბ"` | `FP`, `FN` | Wrong morpheme in non-empty slot (`"ე"` left root; counts as both `FP` and `FN`) |
+  | `suffix` | `""` | `"დი"` | `FP` | Predicted morpheme on an empty gold slot |
+
+  * **Scores:** `TP = 2`, `FP = 3`, `FN = 3` → **Precision** = `2 / 5 = 40.00%`, **Recall** = `2 / 5 = 40.00%`, **F1** = `40.00%`.
+
+* **Your turn (exercise):** Using `გავაკეთებდი` (`გა-ვ-ა-კეთ-ებ-დი`) as the gold segmentation, calculate `TP`, `FP`, `FN`, `precision`, `recall`, and `f1` for this predicted segmentation:
+
+    | Slot | Gold | Predicted | Result |
+    | :--- | :--- | :--- | :---: |
+    | `prefix` | `"გა"` | `"გა"` | `?` |
+    | `person` | `"ვ"` | `""` | `?` |
+    | `version` | `"ა"` | `"ვა"` | `?` |
+    | `root` | `"კეთ"` | `"კეთ"` | `?` |
+    | `pfsf` | `"ებ"` | `"ებ"` | `?` |
+    | `suffix` | `"დი"` | `""` | `?` |
+
+    <details>
+    <summary>Click to reveal answer</summary>
+
+    * `prefix`: `TP` | `person`: `FN` | `version`: `FP`, `FN` | `root`: `TP` | `pfsf`: `TP` | `suffix`: `FN`
+    * **Totals:** `TP = 3`, `FP = 1`, `FN = 3` → **Precision** = `3 / 4 = 75.00%`, **Recall** = `3 / 6 = 50.00%`, **F1** = `2 * 0.75 * 0.50 / (0.75 + 0.50) = 60.00%`.
+
+    </details>
+
 ---
 
-### Worked Example: Interpreting the Run Artifacts (see `samples/initial` folder)
+### Interpreting the Run Artifacts (see `samples/initial` folder)
 
 Below is a concrete walkthrough using the saved artifacts from `samples/initial` folder, with relevant slices repeated right beside each explanation.
 
