@@ -378,6 +378,7 @@ Test metrics:
 Below is a concrete walkthrough using the saved artifacts from `samples/initial` folder, with relevant slices repeated right beside each explanation.
 
 #### 1. `metrics.json` — Overall Scores, Slot Strengths/Weaknesses & Validity
+
 ```text
 "config": { "use_crf": false, "epochs": 3, "batch_size": 16, "learning_rate": 0.001, "seed": 42 }
 "exact_match": 89.88
@@ -387,19 +388,39 @@ Below is a concrete walkthrough using the saved artifacts from `samples/initial`
 "total_train_time_sec": 117.11, "avg_step_time_ms": 20.07, "total_steps": 5835
 "invalid_bio_transitions": 155, "invalid_transition_rate_pct": 0.45
 ```
+
 * **Slot F1 vs. exact match:** `non_empty_slot_f1` is `95.37`, while `exact_match` is `89.88`—because a single wrong character or boundary in a verb form breaks the whole-word match.
 * **Easiest vs. hardest slots:** `slot_acc_pfsf` (`98.56`) and `slot_acc_suffix` (`97.51`) are highest, while `slot_acc_root` (`91.76`) is the weakest due to higher root diversity.
 * **Config & BIO transitions:** Notice `"use_crf": false` in `config`, leaving `155` invalid BIO transitions (`0.45%` rate) over `5835` steps (`117.11s`, `20.07 ms/step`)—a clear target for enabling `use_crf` in a follow-up run.
 
+* **Quick check:** Which slot had the lowest accuracy in this run, and why?
+  <details>
+  <summary>Reveal answer</summary>
+
+  `slot_acc_root` (`91.76`) had the lowest accuracy among the six slots, largely because roots vary more across verbs than regular endings like `pfsf` (`98.56`) or `suffix` (`97.51`).
+
+  </details>
+
 #### 2. `history.json` & `training_curves.png` — Learning Curve & Peak Epoch
+
 ```text
 "epoch": [1, 2, 3]
 "train_loss": [0.1023, 0.0094, 0.0051]
 "val_f1": [96.99, 97.31, 96.72]
 ```
+
 * **Sharp drop then slight dip:** `train_loss` falls steeply from `0.1023` to `0.0094` to `0.0051`, while `val_f1` rises to `97.31%` at Epoch 2 and dips to `96.72%` at Epoch 3—showing strong early learning and a minor late-epoch dip past Epoch 2.
 
+* **Quick check:** At which epoch did validation F1 peak, and what happened on the next epoch?
+  <details>
+  <summary>Reveal answer</summary>
+
+  `val_f1` peaked at **Epoch 2** (`97.31%`) and dipped slightly to `96.72%` at **Epoch 3** even as `train_loss` dropped further (`0.0094` -> `0.0051`), an early sign of slight overfitting past Epoch 2.
+
+  </details>
+
 #### 3. `errors.csv` — Concrete Word & Slot Mistakes
+
 ```text
 Top mismatched_slots counts: root,suffix (72), prefix,version (56), person,version,root (53), root,pfsf (43), prefix,root (40)
 
@@ -408,12 +429,22 @@ form           gold_segmentation   pred_segmentation    mismatched_slots
 აღწევ         --ა-ღწ-ევ-         ა---ღწ-ევ-           prefix,version
 ვვარცხნი      -ვ--ვარცხნ-ი-      -ვვ-ა-რცხნ-ი-        person,version,root
 ```
+
 - **Recurring failure patterns:** Across `394` error rows, `root,suffix` (`72` cases) and `prefix,version` (`56` cases) lead the list. Because the baseline model predicts each character's tag independently (without CRF sequence rules), a character can jump straight into a new slot tag rather than smoothly following the 6-slot order (`prefix -> person -> version -> root -> pfsf -> suffix`):
-  - **`ვატყობინებთ` (`root,suffix`):** Gold is `root="ტყობინ"`, `pfsf="ებ"`, `suffix="თ"`. The model predicts `root="ტყობი"` and puts `"ნთ"` in `suffix`—showing `'ნ'` jumping straight into the `suffix` tag rather than continuing `root` or passing through `pfsf`.
+  - **`ვატყობინებთ` (`root,suffix`):** Gold is `root="ტყობინ"`, `pfsf="ებ"`, `suffix="თ"`. The model predicts `root="ტყობი"`, leaves `pfsf` empty (`""`), and puts `"ნთ"` in `suffix`—showing `'ნ'` jumping straight into the `suffix` tag rather than continuing `root` or passing through `pfsf`.
   - **`აღწევ` (`prefix,version`):** Gold has an empty `prefix` (`""`) and `version="ა"`. The model puts `"ა"` in `prefix` and leaves `version` empty (`""`), mistaking the initial vowel for a prefix.
   - **`ვვარცხნი` (`person,version,root`):** Gold has `person="ვ"`, `version=""`, `root="ვარცხნ"`. The model groups `"ვვ"` into `person`, `"ა"` into `version`, and `"რცხნ"` into `root`, shifting slot boundaries across the start of the word.
 
+- **Quick check:** In `აღწევ`, what did the model predict for `prefix` and `version` compared to the gold segmentation?
+  <details>
+  <summary>Reveal answer</summary>
+
+  Gold has `prefix=""` and `version="ა"`, whereas the model predicted `prefix="ა"` and `version=""`—putting `'ა'` in the `prefix` slot instead of `version`.
+
+  </details>
+
 #### 4. `confusion_matrix.csv` — Where Tags Get Mixed Up
+
 ```text
 gold_tag   B-PERSON  B-PFSF  B-PREFIX  B-ROOT
 B-PERSON       1738       0        18       0
@@ -421,15 +452,36 @@ B-PFSF            0    2409         0       0
 B-PREFIX          0       0      2138       0
 B-ROOT           99       0         0    3715
 ```
-- **Specific tag confusions:** Diagonal counts are strong across these tags (`1738` for `B-PERSON`, `2409` for `B-PFSF`, `2138` for `B-PREFIX`, and `3715` for `B-ROOT`), with `B-ROOT` misclassified as `B-PERSON` (`99`) and `B-PERSON` misclassified as `B-PREFIX` (`18`) in this slice.
+
+* **How to read this grid:** Each **row** (`gold_tag`) is the true label on a character, and each **column** is the tag the model predicted. Numbers on the diagonal (where row tag = column tag) are **correct predictions**; numbers off the diagonal are **mistakes** (row = what it actually was, column = what the model called it instead).
+* **What this slice shows:** Diagonal counts are strong (`1738` for `B-PERSON`, `2409` for `B-PFSF`, `2138` for `B-PREFIX`, and `3715` for `B-ROOT`), while off-diagonal cells show specific mix-ups—such as `99` characters whose true tag was `B-ROOT` being predicted as `B-PERSON`, and `18` true `B-PERSON` characters being predicted as `B-PREFIX`.
+
+* **Quick check:** How many times did the model wrongly predict `B-PERSON` instead of `B-ROOT` in this slice, and how many times did it get `B-PFSF` right?
+  <details>
+  <summary>Reveal answer</summary>
+
+  It predicted `B-PERSON` on a true `B-ROOT` character **99** times (row `B-ROOT`, column `B-PERSON`), and it correctly predicted `B-PFSF` **2409** times (row `B-PFSF`, column `B-PFSF`).
+
+  </details>
 
 #### 5. `step_first_step_scores.csv` & `step_last_step_scores.csv` — Logits Before vs. After Training
+
 ```text
 First step (char='ვ'):  B-PREFIX=-0.162, B-PERSON=-0.021, B-ROOT=0.052, B-SUFFIX=0.090, gold_score=-0.021
 Last step  (char='ა'):  B-PREFIX=4.913,  B-VERSION=14.274, B-ROOT=5.321, B-SUFFIX=-8.238, gold_score=14.274
 Last step  (char='პ'):  B-PREFIX=-2.753, B-VERSION=-0.397, B-ROOT=18.009, B-SUFFIX=-10.266, gold_score=18.009
 ```
+
 * **From uncertain to decisive:** At `first_step`, logits are small and `gold_score` (`-0.021`) trails rivals like `B-SUFFIX` (`0.090`). By `last_step`, the model assigns high, distinct logits matching `gold_score` (`14.274` for `B-VERSION` on `'ა'`, `18.009` for `B-ROOT` on `'პ'`).
+
+* **Quick check:** At `last_step` for `char='პ'`, which tag got the highest score, and how much higher was it than `B-PREFIX`?
+  <details>
+  <summary>Reveal answer</summary>
+
+  `B-ROOT` got the highest score (`18.009`, matching `gold_score`), which is `20.762` higher than `B-PREFIX` (`18.009 - (-2.753) = 20.762`).
+
+  </details>
+```
 
 
 ---
