@@ -480,7 +480,6 @@ Last step  (char='პ'):  B-PREFIX=-2.753, B-VERSION=-0.397, B-ROOT=18.009, B-SU
   `B-ROOT` got the highest score (`18.009`, matching `gold_score`), which is `20.762` higher than `B-PREFIX` (`18.009 - (-2.753) = 20.762`).
 
   </details>
-```
 
 
 ---
