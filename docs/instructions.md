@@ -432,7 +432,6 @@ form           gold_segmentation   pred_segmentation    mismatched_slots
 
 - **Recurring failure patterns:** Across `394` error rows, `root,suffix` (`72` cases) and `prefix,version` (`56` cases) lead the list. Because the baseline model predicts each character's tag independently (without CRF sequence rules), a character can jump straight into a new slot tag rather than smoothly following the 6-slot order (`prefix -> person -> version -> root -> pfsf -> suffix`):
   - **`ვატყობინებთ` (`root,suffix`):** Gold is `root="ტყობინ"`, `pfsf="ებ"`, `suffix="თ"`. The model predicts `root="ტყობი"`, leaves `pfsf` empty (`""`), and puts `"ნთ"` in `suffix`—showing `'ნ'` jumping straight into the `suffix` tag rather than continuing `root` or passing through `pfsf`.
-  - **`აღწევ` (`prefix,version`):** Gold has an empty `prefix` (`""`) and `version="ა"`. The model puts `"ა"` in `prefix` and leaves `version` empty (`""`), mistaking the initial vowel for a prefix.
   - **`ვვარცხნი` (`person,version,root`):** Gold has `person="ვ"`, `version=""`, `root="ვარცხნ"`. The model groups `"ვვ"` into `person`, `"ა"` into `version`, and `"რცხნ"` into `root`, shifting slot boundaries across the start of the word.
 
 - **Quick check:** In `აღწევ`, what did the model predict for `prefix` and `version` compared to the gold segmentation?
