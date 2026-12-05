@@ -352,7 +352,7 @@ Test metrics:
 
   * **Scores:** `TP = 2`, `FP = 3`, `FN = 3` → **Precision** = `2 / 5 = 40.00%`, **Recall** = `2 / 5 = 40.00%`, **F1** = `40.00%`.
 
-* **Your turn (exercise):** Using `გავაკეთებდი` (`გა-ვ-ა-კეთ-ებ-დი`) as the gold segmentation, calculate `TP`, `FP`, `FN`, `precision`, `recall`, and `f1` for this predicted segmentation:
+* **Quick check:** Using `გავაკეთებდი` (`გა-ვ-ა-კეთ-ებ-დი`) as the gold segmentation, calculate `TP`, `FP`, `FN`, `precision`, `recall`, and `f1` for this predicted segmentation:
 
     | Slot | Gold | Predicted | Result |
     | :--- | :--- | :--- | :---: |
