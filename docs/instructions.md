@@ -2,6 +2,12 @@
 
 Welcome! In this workshop, you will build, inspect, debug, and iteratively improve a machine learning model for sequence labeling—and apply it to breaking Georgian verbs into their morphological parts.
 
+By the end, you will be able to:
+* **Encode sequence data:** Turn 6-slot morpheme segmentations into character-level **BIO tags** (`B-<SLOT>`, `I-<SLOT>`, `O`).
+* **Inspect model internals:** Read character-by-tag logits/emissions, loss breakdowns, weight updates, and training curves in a BiLSTM tagger.
+* **Diagnose errors & leakage:** Use validation/test metrics, confusion matrices, and `errors.csv` to spot mistakes, data leakage, and noisy rows.
+* **Iterate & compare experiments:** Add verb metadata, enable **CRF** sequence decoding, scale up training, and weigh accuracy gains against runtime.
+
 ---
 
 ## Table of Contents
