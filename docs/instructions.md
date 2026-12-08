@@ -54,6 +54,8 @@ We can then transform verb forms into an array of characters and **BIO tags,** w
 * **`I-<SLOT>` (Inside):** Any subsequent character continuing that same `<SLOT>`, eg `I-ROOT`.
 * **`O` (Outside):** Characters not belonging to any labeled slot (unused when all characters are accounted for).
 
+Once we transform our data into this format, we can train a sequence tagging model to recognize the patterns and generalize to unseen data.
+
 ### Worked Examples: Input Form, Morpheme Slots & BIO Tags
 
 #### 1. `ვწერ` ("I write / am writing")
