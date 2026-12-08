@@ -361,7 +361,7 @@ char  B-PREFIX  ...  B-VERSION  ...  B-ROOT  I-ROOT  B-PFSF  I-PFSF  B-SUFFIX  I
 
 #### 4. What the Final Summary & Test Metrics Show
 ```text
-Run folder: experiments/20261203_062155_optimized_crf
+Run folder: experiments/20261203_062155_my_run_name
 Best validation non-empty slot F1: 97.31%
 Test metrics:
   exact_match: 89.88
@@ -600,7 +600,7 @@ In each step below, make **only** the targeted change for that step first so you
   - **Training stability & speed (`train_loss`, `avg_step_time_ms`, `total_train_time_sec`):** A smooth, steady drop in `train_loss` without jagged spikes or `NaN`s, alongside faster or cleaner step/epoch timing as `batch_size` changes.
   - **Generalization (`val_slot_f1`, `non_empty_slot_f1`, `exact_match`):** Higher validation/test slot F1 and exact match—or a cleaner `val_slot_f1` curve across epochs—rather than just a lower training loss on memorized examples.
   - **Trade-offs:** If `train_loss` drops faster or smoother with a slightly higher `val_slot_f1` (or similar accuracy in less time), the change helped; if `train_loss` jumps around or `val_slot_f1` drops, dial back or test a more conservative setting.
-- **Rerun:** Set `run_name` in `RUN` to `tuned_params` and rerun `RUN`. Did your your results improve?
+- **Rerun:** Set `run_name` in `RUN` to `tuned_params` and rerun `RUN`. Did your results improve?
 
 ### Step 3F: Enable CRF Layer
 - **Where to look:** `RUN` cell.
@@ -778,7 +778,7 @@ Key transitions from [last_step] CRF Transition Table (from_tag -> to_tag):
    - `full_data_5ep`: Removes the row cap to train on the full cleaned dataset across more epochs. *Expected impact:* Better generalization to unseen roots and higher accuracy/exact match, at the cost of longer training time.
    - *How to read the comparison:* Compare gains in `non_empty_slot_f1` and `exact_match` against `total_train_time_sec` at each step.
 
-> **Note on results:** In order to minimize training time during the workshop, we waited until the end to train on the full dataset and add more epochs. As a result, some of the steps (eg `clean_data`, `with_crf`) may not show the true impact of your changes. If you have time, do a few more runs to see the real impact. You could try setting `use_crf = False` with the full datset, and separately resetting your `filter_noisy_input_data` function to just return `df.copy()`. Then try rerunning the `COMPARE` cell to see the results. Alternatively, see the `samples/full_workshop/` sample files.
+> **Note on results:** In order to minimize training time during the workshop, we waited until the end to train on the full dataset and add more epochs. As a result, some of the steps (eg `clean_data`, `with_crf`) may not show the true impact of your changes. If you have time, do a few more runs to see the real impact. You could try setting `use_crf = False` with the full dataset, and separately resetting your `filter_noisy_input_data` function to just return `df.copy()`. Then try rerunning the `COMPARE` cell to see the results. Alternatively, see the `samples/full_workshop/` sample files.
 
 
 2. **Try custom verbs in `PREDICT`:**
