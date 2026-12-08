@@ -60,7 +60,17 @@ Once we transform our data into this format, we can train a sequence tagging mod
 
 #### 1. `ვწერ` ("I write / am writing")
 - **Input form:** `ვწერ`
-- **Morpheme dictionary:** `{"prefix": "", "person": "ვ", "version": "", "root": "წერ", "pfsf": "", "suffix": ""}`
+- **Morpheme dictionary:**
+  ```json
+  {
+    "prefix": "",
+    "person": "ვ",
+    "version": "",
+    "root": "წერ",
+    "pfsf": "",
+    "suffix": ""
+  }
+  ```
 - **Segmented form:** `-ვ--წერ--`
 
 | Character | `ვ` | `წ` | `ე` | `რ` |
@@ -70,7 +80,17 @@ Once we transform our data into this format, we can train a sequence tagging mod
 
 #### 2. `დაწერ` ("you will write")
 - **Input form:** `დაწერ`
-- **Morpheme dictionary:** `{"prefix": "და", "person": "", "version": "", "root": "წერ", "pfsf": "", "suffix": ""}`
+- **Morpheme dictionary:**
+  ```json
+  {
+    "prefix": "და",
+    "person": "",
+    "version": "",
+    "root": "წერ",
+    "pfsf": "",
+    "suffix": ""
+  }
+  ```
 - **Segmented form:** `და---წერ--`
 
 | Character | `დ` | `ა` | `წ` | `ე` | `რ` |
@@ -80,7 +100,17 @@ Once we transform our data into this format, we can train a sequence tagging mod
 
 #### 3. `გავაკეთებდი` ("I would do/make it")
 - **Input form:** `გავაკეთებდი`
-- **Morpheme dictionary:** `{"prefix": "გა", "person": "ვ", "version": "ა", "root": "კეთ", "pfsf": "ებ", "suffix": "დი"}`
+- **Morpheme dictionary:**
+  ```json
+  {
+    "prefix": "გა",
+    "person": "ვ",
+    "version": "ა",
+    "root": "კეთ",
+    "pfsf": "ებ",
+    "suffix": "დი"
+  }
+  ```
 - **Segmented form:** `გა-ვ-ა-კეთ-ებ-დი`
 
 | Character | `გ` | `ა` | `ვ` | `ა` | `კ` | `ე` | `თ` | `ე` | `ბ` | `დ` | `ი` |
