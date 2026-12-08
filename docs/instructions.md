@@ -1,6 +1,6 @@
 # UG Machine Learning Workshop
 
-Welcome! In this workshop, you will build, inspect, debug, and iteratively improve a neural sequence-labeling model that segments inflected Georgian verb forms into their underlying morphological slots.
+Welcome! In this workshop, you will build, inspect, debug, and iteratively improve a machine learning model for sequence labeling—and apply it to breaking Georgian verbs into their morphological parts.
 
 ---
 
@@ -9,14 +9,30 @@ See the left navigation bar to jump between sections or search this document.
 
 ---
 
-## 1. Workshop Overview & Goals
+## Acknowledgments & Thanks
 
-Georgian verbs pack rich grammatical information—person, number, tense/aspect (*screeve*), version vowels, prefixes, roots, and suffixes—into a single surface word. Instead of treating morphological segmentation as a black box, you will walk step by step through the full machine learning workflow:
+* **Dr. Sulkhan Sulkhanishvili:** Thank you for the invitation to lead this workshop and share it with the UG community.
+* **Elene Danelia & Mariam Buzhghulashvili:** Thank you for coordinating the room, schedule, social media invitations, and logistics behind the scenes.
+* **Dr. Johnny Mtsariashvili:** Thank you for connecting me with Dr. Sulkhan, and going above and beyond to welcome my family to Georgia with kindness and generosity. I am thankful for your friendship.
+* **You:** Thank you for being here!
 
-* **Encode input data:** Convert surface verb forms and their 6 morphological slots into character-level **BIO tag** sequences ready for sequence modeling.
-* **Inspect a training step:** Run a fast baseline BiLSTM tagger and look inside a single step—seeing how raw `characters x labels` logits, gold vs. predicted path scores, loss, and end-of-epoch metrics work.
-* **Inspect generated artifacts & results:** Examine test metrics, per-slot accuracy, training curves, and row-level `errors.csv` outputs to diagnose *why* the baseline succeeds on some forms and fails on others.
-* **Apply targeted fixes & compare runs:** Iteratively fix data leakage, filter noisy rows, enable grammatical verb metadata, turn on CRF sequence decoding, and scale up training—comparing each run quantitatively to see what truly improves generalization.
+---
+
+## 1. A Practical Use of Machine Learning: Georgian Verb Segmentation
+
+### Machine Learning at a High Level
+Instead of writing explicit rules for every case, **machine learning** trains a model on input–output examples so it can learn patterns that generalize to unseen data. In practice, strong results depend just as much on clean data, honest train/test splits, and error analysis as on model architecture.
+
+### Sequence Taggers
+Many tasks don't assign a single label to an entire input—they assign a label to **each step in a sequence**, where surrounding context carries critical clues. A **sequence tagger** reads a sequence (here, characters in a word) and predicts a tag for each position, accounting for local context and valid tag transitions.
+
+### The Georgian Application
+**Georgian verbs** are a rich test case for sequence tagging because a single word packs tense/aspect (*screeve*), agreement, version vowels, prefixes, roots, and suffixes into a compact character sequence. Rather than treating machine learning as a black box, you will walk through the full workflow:
+
+* **Encode data:** Map verb characters and 6 morphological slots into character-level **BIO tags**.
+* **Inspect a training step:** Look at character-by-tag logits/emissions, loss, and weight updates in a baseline BiLSTM tagger.
+* **Diagnose errors:** Read metrics, training curves, confusion matrices, and `errors.csv` to see *where* and *why* mistakes happen.
+* **Iterate & compare:** Fix data leakage, filter noisy rows, add grammatical verb metadata, enable CRF decoding, and scale up training—measuring what actually helps.
 
 > **Focus on understanding, not heavy coding:** The goal of this workshop is to build a clear mental model of how sequence labeling, data hygiene, and model choices behave in practice—not to write or read hundreds of lines of boilerplate code yourself. The notebook handles the plumbing so you can focus on targeted changes and what the results mean.
 
@@ -27,20 +43,15 @@ Georgian verbs pack rich grammatical information—person, number, tense/aspect 
 
 ---
 
-## 2. Quick Background: Sequence Labeling & BIO Tagging
+## 2. BIO Tagging and Model Architecture
 
-### What is Sequence Labeling?
-Unlike standard classification (which assigns one label to an entire input), **sequence labeling** assigns one tag to *every character* in an input string of length `T`:
+### How BIO Tagging Represents Georgian Verbs
+Each Georgian verb form can be segmented into **6 ordered morphological slots**:
+`prefix` – `person` – `version` – `root` – `pfsf` – `suffix`, eg. `გა-ვ-ა-კეთ-ებ-დი` or `-ვ--წერ--`
 
-Input characters: `[c_1, c_2, ..., c_T]` -> Predicted tags: `[y_1, y_2, ..., y_T]`
-
-### How BIO Tagging Represents Morpheme Slots
-Each Georgian verb form is segmented into **6 ordered morphological slots**:
-`prefix` – `person` – `version` – `root` – `pfsf` (present/future stem formant) – `suffix`
-
-To turn multi-character morphemes into per-character labels, we use **BIO tagging**:
-* **`B-<SLOT>` (Beginning):** The first character of a morpheme in `<SLOT>`.
-* **`I-<SLOT>` (Inside):** Any subsequent character continuing that same `<SLOT>`.
+We can then transform verb forms into an array of characters and **BIO tags,** where
+* **`B-<SLOT>` (Beginning):** The first character of a morpheme in `<SLOT>`, eg `B-ROOT`
+* **`I-<SLOT>` (Inside):** Any subsequent character continuing that same `<SLOT>`, eg `I-ROOT`.
 * **`O` (Outside):** Characters not belonging to any labeled slot (unused when all characters are accounted for).
 
 ### Worked Examples: Input Form, Morpheme Slots & BIO Tags
@@ -263,7 +274,12 @@ char  B-PREFIX  I-PREFIX  B-PERSON  ...  B-ROOT  ...  B-SUFFIX  ...  gold_score
 ```
 - **Near-zero logits:** Weights start randomly initialized, so every column sits close to `0` (`-0.35` to `+0.23` across the verb `ვიგზავნებოდეთ`).
 - **Wrong top prediction & high loss:** On the first character `'ვ'` (whose true tag is `B-PERSON`), the gold logit (`-0.0212`) loses to rivals like `B-SUFFIX` (`0.090`), producing a high character loss (`2.5374`) and batch loss (`2.5686`).
-- **Active weight update:** Because the error is large, backpropagation applies a noticeable step (`delta=+0.001000`) to `classifier.weight[0, 0]`.
+- **Quick check:** On `'ვ'`, why do you think the model makes a large weight update (`delta=+0.001000`)?
+  <details>
+  <summary>Show answer</summary>
+
+  Its gold tag (`B-PERSON`, logit `-0.0212`) trails rival tags like `B-SUFFIX` (`0.090`), producing high character loss (`2.5374`) and batch loss (`2.5686`), so backpropagation pushes a larger weight change to reduce that error.
+  </details>
 
 #### 2. What `[last_step]` Shows (After the Model Has Learned)
 ```text
@@ -283,7 +299,13 @@ char  B-PREFIX  ...  B-VERSION  ...  B-ROOT  I-ROOT  B-PFSF  I-PFSF  B-SUFFIX  I
 [Weight Update: classifier.weight[0, 0]] before=0.093391 -> after=0.093472 (delta=+0.000082, grad=-0.000002, lr=0.001)
 ```
 - **Sharp, confident tag separation:** On `აპატიებდი` (`ა-პატი-ებ-დი`), the winning logit on every row (`14.274` -> `18.009` -> `15.610` -> `16.759` -> `13.881` -> `17.918` -> `17.618` -> `17.613` -> `16.098`) matches `gold_score` by a wide margin over all rival columns.
-- **Near-zero loss & tiny weight step:** On `'ა'` (`B-VERSION`), `gold_score` (`14.2739`) nearly equals `logsumexp` (`14.2742`), leaving a character loss of `0.0002`, a batch loss of `0.0010`, and a tiny weight adjustment (`delta=+0.000082`).
+- **Near-zero loss:** On `'ა'` (`B-VERSION`), `gold_score` (`14.2739`) nearly equals `logsumexp` (`14.2742`), leaving a character loss of `0.0002`, a batch loss of `0.0010`.
+- **Quick check:** Why do you think the weight step (`delta=+0.000082`) is so much smaller than at `[first_step]`?
+  <details>
+  <summary>Show answer</summary>
+
+  The model already predicts the gold tags with high confidence and wide margins, so only tiny adjustments are needed.
+  </details>
 
 #### 3. What the Epoch Lines Show Across Training
 ```text
@@ -292,8 +314,12 @@ char  B-PREFIX  ...  B-VERSION  ...  B-ROOT  I-ROOT  B-PFSF  I-PFSF  B-SUFFIX  I
 [20261203_062155_my_run_name] Epoch 03/03 | train_loss=0.0051 | val_slot_f1=96.72%
 ```
 - **Fast early convergence:** `train_loss` drops sharply from `0.1023` (Epoch 01) to `0.0094` (Epoch 02), while `val_slot_f1` climbs from `96.99%` to `97.31%`.
-- **Slight late-epoch dip:** By Epoch 03, `train_loss` shrinks further to `0.0051` while `val_slot_f1` dips slightly to `96.72%`—a classic sign of slight overfitting past Epoch 02, which is why the run tracks `Best validation non-empty slot F1: 97.31%`.
+- **Quick check:** Why do you think the `val_slot_f1` drops in epoch 3?
+  <details>
+  <summary>Show answer</summary>
 
+  When `train_loss` and `val_slot_f1` both drop, this is a classic sign of overfitting. The model is over optimizing for the `training_set` data (thus lower `train_loss`), but then cannot generalize as well to the held out `test_set` data (thus a lower `val_slot_f1`). That is why the training run tracks `Best validation non-empty slot F1: 97.31%` from epoch 2.
+  </details>
 
 #### 4. What the Final Summary & Test Metrics Show
 ```text
@@ -309,6 +335,14 @@ Test metrics:
 - **Whole-word vs. slot-level performance:** `non_empty_slot_f1` is `95.37`, while `exact_match` is `89.88`—because even one misplaced boundary fails the whole-word exact match.
 - **Easy vs. hard slots:** Regular endings like `slot_acc_pfsf` (`98.56`) and `slot_acc_suffix` (`97.51`) score highest, whereas `slot_acc_root` (`91.76`) is lowest due to greater root variation.
 - **Speed & sequence validity:** Training took `117.11s` across `5835` steps (`20.07 ms/step`), with `155` invalid BIO transitions (`0.45%` rate).
+
+### Your Turn: Inspect Your Own `baseline_starter` Output
+Scroll through the `RUN` output from your own notebook (`baseline_starter`) and observe the following:
+
+* **Step inspection:** At `[last_step]`, pick one character row, find the label with the highest score, and check whether it matches the target tag (eg column with highest score has same value as `gold_score` column). Also note how `loss`, `grad`, and `delta` shrink as gold tags gain wider margins over rivals by comparing `[first_step]` and `[last_step]`
+* **Epoch dynamics (`train_loss` vs. `val_slot_f1`):** Spot your run ID prefix (`[YYYYMMDD_HHMMSS_baseline_starter]`), note which epoch reaches peak `val_slot_f1`, and check if `train_loss` keeps dropping while `val_slot_f1` flattens or dips.
+* **Final summary & test metrics:** Compare `exact_match` against `non_empty_slot_f1`, see which of the six slots scores highest and lowest, and count `invalid_bio_transitions` in your run.
+
 ---
 
 ## 6. Phase 2: Interpret Your Artifacts File by File
@@ -364,7 +398,7 @@ Test metrics:
     | `suffix` | `"დი"` | `""` | `?` |
 
     <details>
-    <summary>Click to reveal answer</summary>
+    <summary>Show answer</summary>
 
     * `prefix`: `TP` | `person`: `FN` | `version`: `FP`, `FN` | `root`: `TP` | `pfsf`: `TP` | `suffix`: `FN`
     * **Totals:** `TP = 3`, `FP = 1`, `FN = 3` → **Precision** = `3 / 4 = 75.00%`, **Recall** = `3 / 6 = 50.00%`, **F1** = `2 * 0.75 * 0.50 / (0.75 + 0.50) = 60.00%`.
@@ -395,7 +429,7 @@ Below is a concrete walkthrough using the saved artifacts from `samples/initial`
 
 * **Quick check:** Which slot had the lowest accuracy in this run, and why?
   <details>
-  <summary>Reveal answer</summary>
+  <summary>Show answer</summary>
 
   `slot_acc_root` (`91.76`) had the lowest accuracy among the six slots, largely because roots vary more across verbs than regular endings like `pfsf` (`98.56`) or `suffix` (`97.51`).
 
@@ -413,7 +447,7 @@ Below is a concrete walkthrough using the saved artifacts from `samples/initial`
 
 * **Quick check:** At which epoch did validation F1 peak, and what happened on the next epoch?
   <details>
-  <summary>Reveal answer</summary>
+  <summary>Show answer</summary>
 
   `val_f1` peaked at **Epoch 2** (`97.31%`) and dipped slightly to `96.72%` at **Epoch 3** even as `train_loss` dropped further (`0.0094` -> `0.0051`), an early sign of slight overfitting past Epoch 2.
 
@@ -436,7 +470,7 @@ form           gold_segmentation   pred_segmentation    mismatched_slots
 
 - **Quick check:** In `აღწევ`, what did the model predict for `prefix` and `version` compared to the gold segmentation?
   <details>
-  <summary>Reveal answer</summary>
+  <summary>Show answer</summary>
 
   Gold has `prefix=""` and `version="ა"`, whereas the model predicted `prefix="ა"` and `version=""`—putting `'ა'` in the `prefix` slot instead of `version`.
 
@@ -457,7 +491,7 @@ B-ROOT           99       0         0    3715
 
 * **Quick check:** How many times did the model wrongly predict `B-PERSON` instead of `B-ROOT` in this slice, and how many times did it get `B-PFSF` right?
   <details>
-  <summary>Reveal answer</summary>
+  <summary>Show answer</summary>
 
   It predicted `B-PERSON` on a true `B-ROOT` character **99** times (row `B-ROOT`, column `B-PERSON`), and it correctly predicted `B-PFSF` **2409** times (row `B-PFSF`, column `B-PFSF`).
 
@@ -475,7 +509,7 @@ Last step  (char='პ'):  B-PREFIX=-2.753, B-VERSION=-0.397, B-ROOT=18.009, B-SU
 
 * **Quick check:** At `last_step` for `char='პ'`, which tag got the highest score, and how much higher was it than `B-PREFIX`?
   <details>
-  <summary>Reveal answer</summary>
+  <summary>Show answer</summary>
 
   `B-ROOT` got the highest score (`18.009`, matching `gold_score`), which is `20.762` higher than `B-PREFIX` (`18.009 - (-2.753) = 20.762`).
 
@@ -486,7 +520,7 @@ Last step  (char='პ'):  B-PREFIX=-2.753, B-VERSION=-0.397, B-ROOT=18.009, B-SU
 
 ## 7. Phase 3: Iterative Fixes, CRF & Scaling Up
 
-In each step below, make **only** the targeted change for that step first so you can isolate its effect. Once you update the cell, change `run_name` in `RUN` to the suggested name and run `RUN`.
+In each step below, make **only** the targeted change for that step first so you can isolate its effect. Once you update the cell, change `run_name` in `RUN` to the suggested name run the `RUN` cell. Observe how the output changes each time.
 
 ### Step 3A: Fix Split Data Leakage (`split_dataset`)
 - **Where to look:** `split_dataset` (`LOAD` cell).
@@ -496,26 +530,26 @@ In each step below, make **only** the targeted change for that step first so you
   - **Train:** The examples the model updates its weights on.
   - **Validation:** Held-out examples checked during training (`val_slot_f1`, best checkpoint) to gauge generalization without touching the final test set.
   - **Test:** The final untouched benchmark evaluated after training. Grouping by `verb_id` holds out entire verbs in validation/test so the model is tested on **unseen verbs**, not just unseen inflections of verbs it already memorized.
-- **Rerun:** Update the cell, set `run_name` in `RUN` to `split_by_verb_id`, and rerun `RUN`. *(Expect scores to drop—that's a more honest baseline on unseen verbs.)*
+- **Rerun:** Update the `LOAD` cell, rerun it and examine the cell's output. Then set `run_name` in `RUN` to `split_by_verb_id`, and rerun `RUN`. *(Expect scores to drop—that's a more honest baseline on unseen verbs.)*
 
 ### Step 3B: Eliminate Vocabulary Leakage (`build_bio_vocabularies`)
 - **Where to look:** `build_bio_vocabularies` (`MODEL AND DATA PIPELINE` cell).
 - **What to do:** Build `vocab_source_df` strictly from `train_df` instead of combining `train_df`, `val_df`, and `test_df`.
 - **What vocabularies are & why this matters:** A **vocabulary** is the lookup table mapping characters, tags, or metadata values to integer IDs for the model (with `<UNK>` for unseen items). Fitting on validation/test introduces **data leakage** from held-out splits into the training setup and hides how `<UNK>` handles genuinely unseen symbols at evaluation time.
-- **Rerun:** Update the cell, set `run_name` in `RUN` to `train_only_vocab`, and rerun `RUN`.
+- **Rerun:** Update the `MODEL AND DATA PIPELINE` cell, rerun it and examine the cell's output. Then set `run_name` in `RUN` to `train_only_vocab`, and rerun `RUN`. *Again, scores may drop, but it's a more honest evaluation.*
 
 ### Step 3C: Filter Noisy Input Data (`filter_noisy_input_data`)
 - **Where to look:** `filter_noisy_input_data` (`LOAD` cell).
 - **What to do:** Inspect `errors.csv` in the `experiments` folder. Do you notice any bad input data? Using what you find, update `filter_noisy_input_data`. If you need a hint, see the docstring comment in the filter function.
 - **Why:** As you saw in `errors.csv`, malformed or unsegmented rows create noisy targets and skew evaluation metrics.
-- **Rerun:** Update the cell, set `run_name` in `RUN` to `clean_data`, and rerun `RUN`.
+- **Rerun:** Update the `LOAD` cell, rerun it and examine the cell's output. Then set `run_name` in `RUN` to `clean_data`, and rerun `RUN`. How did filtering out the bad input data affect the model? How do you know?
 
 
 ### Step 3D: Enable Verb Grammatical Metadata (`_BaseBioTagger._encode_sequence_states`)
 - **Where to look:** `_BaseBioTagger._encode_sequence_states` (`MODEL AND DATA PIPELINE` cell).
 - **What to do:** Remove the outer `torch.zeros_like(...)` wrappers around `screeve_seq`, `subject_seq`, and `class_seq`.
 - **Why:** Characters alone can be ambiguous (for example, telling a version vowel apart from a root-initial vowel). Giving the model screeve, subject agreement, and verb class adds grammatical context so it can disambiguate slots more reliably.
-- **Rerun:** Update the cell, set `run_name` in `RUN` to `with_metadata`, and rerun `RUN`.
+- **Rerun:** Update the `MODEL AND DATA PIPELINE` cell, rerun it and examine the cell's output. Then set `run_name` in `RUN` to `with_metadata`, and rerun `RUN`. Did adding the metadata improve the model?
 
 ### Step 3E: Hyperparameters
 - **Where to look:** `RUN` cell.
@@ -528,7 +562,7 @@ In each step below, make **only** the targeted change for that step first so you
   - **Training stability & speed (`train_loss`, `avg_step_time_ms`, `total_train_time_sec`):** A smooth, steady drop in `train_loss` without jagged spikes or `NaN`s, alongside faster or cleaner step/epoch timing as `batch_size` changes.
   - **Generalization (`val_slot_f1`, `non_empty_slot_f1`, `exact_match`):** Higher validation/test slot F1 and exact match—or a cleaner `val_slot_f1` curve across epochs—rather than just a lower training loss on memorized examples.
   - **Trade-offs:** If `train_loss` drops faster or smoother with a slightly higher `val_slot_f1` (or similar accuracy in less time), the change helped; if `train_loss` jumps around or `val_slot_f1` drops, dial back or test a more conservative setting.
-- **Rerun:** Set `run_name` in `RUN` to `tuned_params` and rerun `RUN`.
+- **Rerun:** Set `run_name` in `RUN` to `tuned_params` and rerun `RUN`. Did your your results improve?
 
 ### Step 3F: Enable CRF Layer
 - **Where to look:** `RUN` cell.
@@ -682,14 +716,14 @@ Key transitions from [last_step] CRF Transition Table (from_tag -> to_tag):
 | `I-ROOT -> B-VERSION` | `56` | `30` | `-26` (`-46.4%`) |
 | `I-PREFIX -> B-ROOT` | `91` | `75` | `-16` (`-17.6%`) |
 | `B-PERSON -> B-PREFIX` | `18` | `7` | `-11` (`-61.1%`) |
-- **Rerun:** Set `run_name` in `RUN` to `with_crf` and rerun `RUN`.
+- **Rerun:** Set `run_name` in `RUN` to `with_crf` and rerun `RUN`. How did `invalid_bio_transitions` change and the overall model performance?
 
 
 ### Step 3G: Scaling Up
 - **Where to look:** In the `LOAD` and `RUN` cells.
 - **What to do:** Remove the row cap (`.head(1000)`) in `LOAD` to train on the full cleaned dataset, and increase `epochs` (e.g., `5`) in `RUN`.
 - **Why:** More training verbs reduce root memorization and improve generalization to unseen roots, while enough epochs let the model converge cleanly (just watch `val_slot_f1` / training curves for any late-epoch dip). This can improve the model at the cost of more training time.
-- **Rerun:** Set `run_name` in `RUN` to `full_data_5ep` and rerun `RUN`.
+- **Rerun:** Set `run_name` in `RUN` to `full_data_5ep` and rerun `RUN`. How did the model performance change? When did the `val_slot_f1` peak? How much extra training time was required?
 
 ---
 
@@ -720,4 +754,37 @@ By walking from `baseline_starter` through `full_data_5ep` and testing custom ve
 3. **Preventing leakage & cleaning data:** Grouping splits by `verb_id`, filtering noisy rows, and building vocabularies from training data alone so metrics reflect real generalization.
 4. **Adding context, structure & scale:** Combining grammatical verb metadata, CRF sequence transitions, tuned hyperparameters, and full-dataset training—and weighing accuracy gains against compute cost.
 
+## Suggested Next Steps (Going Further)
+Want to keep building after the workshop? Here are a few directions to explore:
+
+* **Enforce Hard Structural Constraints (Constrained / Masked Viterbi Decoding):** A standard CRF learns *soft* transition weights, so rare invalid sequences can still slip through. You can add hard transition masks (or a finite-state automaton) during Viterbi decoding so the model is guaranteed to emit **at most one `B-<SLOT>` per morpheme** and follow strict slot order (`prefix -> person -> version -> root -> pfsf -> suffix`).
+* **Try Sequence-to-Sequence (Seq2Seq) Transformers:** Instead of tagging characters in place, frame morphological analysis as text-to-text generation (e.g., ByT5, mT5, or a character-level encoder–decoder Transformer) that maps a surface verb directly to a segmented string or lemma + grammatical features—especially useful when surface sound changes (morphophonology) alter underlying morphemes.
+* **Replace BiLSTM with Pretrained Encoders:** Swap the character BiLSTM for a character-aware or multilingual Transformer encoder (such as ByT5 or XLM-R) paired with a CRF layer to see how pretrained representations affect unseen roots.
+* **Joint Segmentation & Morphological Tagging (Multi-Task Learning):** Reverse the metadata direction—instead of feeding `screeve`, `subject`, and `verb_class` *into* the model, train a second prediction head to **predict** those grammatical attributes alongside the BIO tags.
+* **Analyze Error Clusters & Data Augmentation:** Group remaining errors in `errors.csv` by verb class or screeve, and test targeted data augmentation or class weighting on underrepresented verb paradigms.
+
+---
+
 # Thanks for joining!
+
+---
+
+## Quick Glossary of Workshop Terms
+
+* **BIO Tagging:** Labeling each character as `B-<SLOT>` (start of a morpheme), `I-<SLOT>` (continuation of that morpheme), or `O` (outside any labeled slot).
+* **Screeve:** A Georgian verb tense/aspect/mood paradigm grouping (often translated/treated like tense-aspect).
+* **Logits / Emissions:** Raw, unnormalized scores output by the model for each label before converting to probabilities or decoding a sequence.
+* **Gold Score / Gold Tag:** The ground-truth target label and the model's score for that true label.
+* **Log-Sum-Exp (`logsumexp`):** A smooth approximation of the maximum score across candidate tags, used with `gold_score` to compute cross-entropy loss (`logsumexp - gold_score`).
+* **Loss (`train_loss` / `batch_loss`):** A number measuring how wrong the model's predictions are; lower means closer to the gold targets.
+* **Backpropagation & Gradient (`grad`):** The process of tracing loss backward through the network to find how changing each weight affects the loss (`grad` shows direction and steepness).
+* **Learning Rate (`lr`):** A hyperparameter controlling how big each weight update step is along the gradient.
+* **Batch Size:** How many examples are grouped together before computing a gradient update step.
+* **Epoch:** One full pass over the training dataset.
+* **Overfitting vs. Underfitting:** Overfitting happens when a model memorizes training data and validation performance peaks then dips; underfitting happens when it hasn't learned enough patterns yet to score well.
+* **Exact Match:** Percentage of entire verb forms where every single character's predicted tag matches the gold sequence.
+* **Precision, Recall, and F1 (Non-Empty Slots):** Precision is the share of predicted non-empty slots that are right; recall is the share of true non-empty slots found; F1 is their harmonic mean.
+* **Data Leakage:** When information from validation/test data—or inflected forms of the same verb (`verb_id`) or held-out vocabulary—leaks into training/setup, making evaluation scores overly optimistic.
+* **Vocabulary & `<UNK>`:** The lookup mapping symbols/features to integer IDs, using `<UNK>` for unseen items not present in the training vocabulary.
+* **BiLSTM (Bidirectional LSTM):** A recurrent neural network using gated memory cells in both forward and backward directions so each character gets left and right context.
+* **CRF (Conditional Random Field):** A sequence output layer that scores adjacent tag transitions (`from_tag -> to_tag`) and whole sequences together rather than predicting each character in isolation.
