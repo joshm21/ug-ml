@@ -1,0 +1,27 @@
+{
+  "run_name": "20261208_132716_baseline_starter",
+  "config": {
+    "use_crf": false,
+    "epochs": 3,
+    "batch_size": 32,
+    "learning_rate": 0.001,
+    "seed": 42
+  },
+  "metrics": {
+    "exact_match": 75.0,
+    "non_empty_slot_precision": 86.52,
+    "non_empty_slot_recall": 91.5,
+    "non_empty_slot_f1": 88.94,
+    "slot_acc_prefix": 88.0,
+    "slot_acc_person": 94.0,
+    "slot_acc_version": 88.0,
+    "slot_acc_root": 85.0,
+    "slot_acc_pfsf": 94.0,
+    "slot_acc_suffix": 85.0,
+    "total_train_time_sec": 2.36,
+    "avg_step_time_ms": 31.41,
+    "total_steps": 75,
+    "invalid_bio_transitions": 11,
+    "invalid_transition_rate_pct": 1.36
+  }
+}

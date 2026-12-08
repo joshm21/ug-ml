@@ -1,0 +1,27 @@
+{
+  "run_name": "20261208_135104_full_data_5ep",
+  "config": {
+    "use_crf": true,
+    "epochs": 5,
+    "batch_size": 16,
+    "learning_rate": 0.0005,
+    "seed": 42
+  },
+  "metrics": {
+    "exact_match": 92.27,
+    "non_empty_slot_precision": 96.27,
+    "non_empty_slot_recall": 96.59,
+    "non_empty_slot_f1": 96.43,
+    "slot_acc_prefix": 96.1,
+    "slot_acc_person": 97.59,
+    "slot_acc_version": 95.66,
+    "slot_acc_root": 93.48,
+    "slot_acc_pfsf": 98.72,
+    "slot_acc_suffix": 98.51,
+    "total_train_time_sec": 252.62,
+    "avg_step_time_ms": 25.98,
+    "total_steps": 9725,
+    "invalid_bio_transitions": 15,
+    "invalid_transition_rate_pct": 0.04
+  }
+}

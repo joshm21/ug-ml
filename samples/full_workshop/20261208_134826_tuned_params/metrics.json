@@ -1,0 +1,27 @@
+{
+  "run_name": "20261208_134826_tuned_params",
+  "config": {
+    "use_crf": false,
+    "epochs": 3,
+    "batch_size": 16,
+    "learning_rate": 0.0005,
+    "seed": 42
+  },
+  "metrics": {
+    "exact_match": 15.0,
+    "non_empty_slot_precision": 46.38,
+    "non_empty_slot_recall": 47.81,
+    "non_empty_slot_f1": 47.08,
+    "slot_acc_prefix": 91.67,
+    "slot_acc_person": 100.0,
+    "slot_acc_version": 46.67,
+    "slot_acc_root": 15.0,
+    "slot_acc_pfsf": 56.67,
+    "slot_acc_suffix": 60.0,
+    "total_train_time_sec": 2.87,
+    "avg_step_time_ms": 16.8,
+    "total_steps": 171,
+    "invalid_bio_transitions": 53,
+    "invalid_transition_rate_pct": 13.18
+  }
+}
