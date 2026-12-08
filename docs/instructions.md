@@ -1,12 +1,15 @@
 # UG Machine Learning Workshop
 
-Welcome! In this workshop, you will build, inspect, debug, and iteratively improve a machine learning model for sequence labeling—and apply it to breaking Georgian verbs into their morphological parts.
+**Learn practical machine learning by building, inspecting, and improving a real model.**
 
-By the end, you will be able to:
-* **Encode sequence data:** Turn 6-slot morpheme segmentations into character-level **BIO tags** (`B-<SLOT>`, `I-<SLOT>`, `O`).
-* **Inspect model internals:** Read character-by-tag logits/emissions, loss breakdowns, weight updates, and training curves in a BiLSTM tagger.
-* **Diagnose errors & leakage:** Use validation/test metrics, confusion matrices, and `errors.csv` to spot mistakes, data leakage, and noisy rows.
-* **Iterate & compare experiments:** Add verb metadata, enable **CRF** sequence decoding, scale up training, and weigh accuracy gains against runtime.
+In this workshop, we use **Georgian verb segmentation** and **sequence tagging** as a hands-on example to build practical skills and fluency in core ML vocabulary that apply across many architectures and domains. Rather than treating a model as a mysterious "black-box" or writing heavy boilerplate from scratch, you will make targeted changes, see their effects firsthand, and gain confidence working with real models.
+
+By the end, you will have practiced how to:
+* **Structure data for learning:** Turn raw domain examples into clean inputs and targets a model can learn from.
+* **See inside the training process:** Gain a deeper understanding of how models work by connecting core ML terms (*logits*, *loss*, *gradients*, *learning rate*, *batches*, *epochs*, and *F1 score*) to real numbers, model updates, and learning curves.
+* **Ensure trustworthy results:** Use clean splits and proper data hygiene so you measure real generalization instead of accidentally inflating scores through data leakage.
+* **Interpret results & diagnose failures:** Read metrics, confusion matrices, and error logs with confidence—and use what you find to guide your next fix.
+* **Apply proven modeling strategies & compare trade-offs:** Test targeted improvements (such as adding context features, tuning parameters, or adding a CRF layer), scale up data, and weigh accuracy gains against training time.
 
 ---
 
@@ -786,14 +789,15 @@ Key transitions from [last_step] CRF Transition Table (from_tag -> to_tag):
 
 ---
 
-## Summary: What You Practiced
+## Summary: Practical ML Skills You Practiced
 
-By walking from `baseline_starter` through `full_data_5ep` and testing custom verbs in `PREDICT`, you experienced the core cycle of applied machine learning:
+By walking from a simple baseline to a full, tuned model—and testing predictions on your own examples—you practiced the core habits of applied machine learning:
 
-1. **Representing structure cleanly:** Turning 6 morphological slots into character-level BIO tags so sequence models can learn boundaries.
-2. **Inspecting internals, not just scores:** Reading step logits/emissions, loss breakdowns, weight updates, training curves, confusion matrices, and `errors.csv` to understand *why* a model succeeds or fails.
-3. **Preventing leakage & cleaning data:** Grouping splits by `verb_id`, filtering noisy rows, and building vocabularies from training data alone so metrics reflect real generalization.
-4. **Adding context, structure & scale:** Combining grammatical verb metadata, CRF sequence transitions, tuned hyperparameters, and full-dataset training—and weighing accuracy gains against compute cost.
+* **Structuring data for learning:** How you encode inputs and targets sets the foundation for what any model can learn.
+* **Looking inside training:** Watching scores, loss values, parameter updates, and learning curves demystifies how models actually improve step by step.
+* **Ensuring trustworthy evaluation:** Cleaning noisy data, preventing leakage across splits, and isolating preprocessing keep your metrics honest.
+* **Using diagnostics to guide changes:** Confusion matrices, error examples, and validation curves turn raw scores into clear hypotheses for what to try next.
+* **Testing proven strategies & weighing trade-offs:** Knowing when to add domain features, use specialized layers (like a CRF), tune hyperparameters, or scale up data—while balancing accuracy against compute cost—transfers directly to any ML problem you tackle next.
 
 ## Suggested Next Steps (Going Further)
 Want to keep building after the workshop? Here are a few directions to explore:
