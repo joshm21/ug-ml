@@ -164,7 +164,7 @@ If you are new to Google Colab, keep these tips handy:
 ### Step 1A: Implement `encode_bio_sequence`
 Before running the full pipeline, locate `encode_bio_sequence` in the `ENCODE` cell and complete its `# TODO` so each verb form's characters align with its 6 morphological slots (`prefix`, `person`, `version`, `root`, `pfsf`, `suffix`) in BIO format (`B-<SLOT>`, `I-<SLOT>`, or `O`). Your function receives a form and dictionary of morphological tags; it should then return a list of form characters and a list of BIO-tags. See the [examples](?id=worked-examples-input-form-morpheme-slots-amp-bio-tags).
 * **Purpose:** Every training batch and evaluation metric depends on clean character-to-tag alignment—getting `encode_bio_sequence` right early prevents downstream shape or label mismatches.
-* **Quick check after editing:** Re-run the `ENCODE` cell (`Shift + Enter`) and ensure all the tests pass in the printed output.
+* **Quick check after editing:** Run the `SETUP`, `LOAD`, and `ENCODE` cells in order. Ensure all the tests pass in the printed output of the `ENCODE` cell. If any tests fail, update your `encode_bio_sequence` function, rerun the `ENCODE` cell, and repeat until all the tests in the printed output pass.
 
 
 ### Step 1B: Run Notebook Cells One by One Through `RUN`
@@ -771,6 +771,9 @@ Key transitions from [last_step] CRF Transition Table (from_tag -> to_tag):
    - `with_crf`: Enables CRF sequence decoding (`use_crf = True`). *Expected impact:* Fewer invalid BIO transitions and stronger sequence consistency, with higher per-step/total training time.
    - `full_data_5ep`: Removes the row cap to train on the full cleaned dataset across more epochs. *Expected impact:* Better generalization to unseen roots and higher accuracy/exact match, at the cost of longer training time.
    - *How to read the comparison:* Compare gains in `non_empty_slot_f1` and `exact_match` against `total_train_time_sec` at each step.
+
+> **Note on results:** In order to minimize training time during the workshop, we waited until the end to train on the full dataset and add more epochs. As a result, some of the steps (eg `clean_data`, `with_crf`) may not show the true impact of your changes. If you have time, do a few more runs to see the real impact. You could try setting `use_crf = False` with the full datset, and separately resetting your `filter_noisy_input_data` function to just return `df.copy()`. Then try rerunning the `COMPARE` cell to see the results. Alternatively, see the `samples/full_workshop/` sample files.
+
 
 2. **Try custom verbs in `PREDICT`:**
    - Run `PREDICT` to see how your model segments the built-in `SAMPLE_VERBS` (`გავაკეთებდი`, `ვწერ`, `დაწერ`, `შევჭამოთ`, `ხატავს`), then add your own Georgian verb entries to `SAMPLE_VERBS` (and optionally pass `screeve`, `subject`, or `verb_class`) to see character-level BIO tags and reconstructed 6-slot segmentations. You can also change which model weights to use by updating the `SELECTED_MODEL` variable.
