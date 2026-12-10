@@ -129,12 +129,17 @@ Rather than treating machine learning as a black box, you will walk through the 
 
 > **Focus on understanding, not heavy coding:** The goal of this workshop is to build a clear mental model of how sequence labeling, data hygiene, and model choices behave in practice—not to write or read hundreds of lines of boilerplate code yourself. The notebook handles the plumbing so you can focus on targeted changes and what the results mean.
 
+### Getting Help
+* **Stuck, confused, or hit an error?** Raise your hand or just ask **Josh**—no question is too small!
+* Ask others around you if they can help you debug.
+* As a last resort, you can download the [Colab Notebook](https://github.com/joshm21/ug-ml/blob/main/starter.ipynb) and [these instructions](https://github.com/joshm21/ug-ml/blob/main/docs/instructions.md) and use an LLM to get help.
+
+
 ### Table of Contents
 See the left navigation bar to jump between sections or search this document.
 
-### Links & Where to Get Help
+### Links
 
-* **Stuck, confused, or hit an error?** Raise your hand or just ask **Josh**—no question is too small!
 * [Starter Notebook (Open in Colab)](https://colab.research.google.com/drive/1wGNxS2s9quBQpBAfzLYN_ifzsBJjgIUD?usp=sharing): Open this, File > Save a copy in Drive
 * [Completed Reference Notebook (Open in Colab)](https://colab.research.google.com/drive/1MR_8zCVxuHfhuFoG6wIcSJ8iJdyZW5j_?usp=sharing): Use this to check your code and edits against a completed notebook.
 * [GitHub Repository](https://github.com/joshm21/ug-ml/): See all code, files, and instructions.
