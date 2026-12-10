@@ -13,17 +13,17 @@ By the end, you will have practiced how to:
 
 ---
 
-## Table of Contents
-See the left navigation bar to jump between sections or search this document.
-
----
-
 ## Acknowledgments & Thanks
 
 * **Dr. Sulkhan Sulkhanishvili:** Thank you for the invitation to lead this workshop and share it with the UG community.
 * **Elene Danelia & Mariam Buzhghulashvili:** Thank you for coordinating the room, schedule, social media invitations, and logistics behind the scenes.
 * **Dr. Johnny Mtsariashvili:** Thank you for connecting me with Dr. Sulkhan, and going above and beyond to welcome my family to Georgia with kindness and generosity. I am thankful for your friendship.
 * **You:** Thank you for being here!
+
+---
+
+## Table of Contents
+See the left navigation bar to jump between sections or search this document.
 
 ---
 
