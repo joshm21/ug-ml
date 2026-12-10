@@ -1,4 +1,4 @@
-# UG Machine Learning Workshop
+### UG Machine Learning Workshop
 
 **Learn practical machine learning by building, inspecting, and improving a real model.**
 
@@ -117,6 +117,8 @@ Once data is in this format, a sequence tagging model can learn the patterns and
 ---
 
 # Orientation & Setup
+
+### [joshm21.github.io/ug-ml](https://joshm21.github.io/ug-ml)
 
 ### Workshop Roadmap
 Rather than treating machine learning as a black box, you will walk through the full workflow:
