@@ -408,12 +408,12 @@ In each step below, make **only** the targeted change for that step first so you
 - **Where to look:** `build_bio_vocabularies` (`MODEL AND DATA PIPELINE` cell).
 - **What to do:** Build `vocab_source_df` strictly from `train_df` instead of combining `train_df`, `val_df`, and `test_df`.
 - **What vocabularies are & why this matters:** A **vocabulary** is the lookup table mapping characters, tags, or metadata values to integer IDs for the model (with `<UNK>` for unseen items). Fitting on validation/test introduces **data leakage** from held-out splits into the training setup and hides how `<UNK>` handles genuinely unseen symbols at evaluation time.
-- **Rerun:** Update the `MODEL AND DATA PIPELINE` cell, rerun it and examine the cell's output. Then set `run_name` in `RUN` to `train_only_vocab`, and rerun `RUN`. *Again, scores may drop, but it's a more honest evaluation.*
+- **Rerun:** Update the `MODEL AND DATA PIPELINE` cell, rerun it and examine the cell's output. Then set `run_name` in `RUN` to `train_only_vocab`, and rerun `RUN`. *(Again, scores may drop, but it's a more honest evaluation.)*
 
 ## Step 3.3: Filter Noisy Input Data (`filter_noisy_input_data`)
 - **Where to look:** `filter_noisy_input_data` (`LOAD` cell).
-- **What to do:** Inspect `errors.csv` in the `experiments` folder. Do you notice any bad input data? Using what you find, update `filter_noisy_input_data`. If you need a hint, see the docstring comment in the filter function.
-- **Why:** As you saw in `errors.csv`, malformed or unsegmented rows create noisy targets and skew evaluation metrics.
+- **What to do:** Inspect `errors.csv` in the `experiments` folder. Do you notice any bad input data? Using what you find, update `filter_noisy_input_data`. If you need a hint, see the docstring comment in the filter function or the completed notebook.
+- **Why:** As you saw in `errors.csv`, malformed or bad input confuses the model and degrades performance.
 - **Rerun:** Update the `LOAD` cell, rerun it and examine the cell's output. Then set `run_name` in `RUN` to `clean_data`, and rerun `RUN`. How did filtering out the bad input data affect the model? How do you know?
 
 
@@ -520,10 +520,10 @@ By walking from a simple baseline to a full, tuned model—and testing predictio
 Want to keep building after the workshop? Here are a few directions to explore:
 
 * **Enforce Hard Structural Constraints (Constrained / Masked Viterbi Decoding):** A standard CRF learns *soft* transition weights, so rare invalid sequences can still slip through. You can add hard transition masks (or a finite-state automaton) during Viterbi decoding so the model is guaranteed to emit **at most one `B-<SLOT>` per morpheme** and follow strict slot order (`prefix -> person -> version -> root -> pfsf -> suffix`).
-* **Try Sequence-to-Sequence (Seq2Seq) Transformers:** Instead of tagging characters in place, frame morphological analysis as text-to-text generation (e.g., ByT5, mT5, or a character-level encoder–decoder Transformer) that maps a surface verb directly to a segmented string or lemma + grammatical features—especially useful when surface sound changes (morphophonology) alter underlying morphemes.
-* **Replace BiLSTM with Pretrained Encoders:** Swap the character BiLSTM for a character-aware or multilingual Transformer encoder (such as ByT5 or XLM-R) paired with a CRF layer to see how pretrained representations affect unseen roots.
-* **Joint Segmentation & Morphological Tagging (Multi-Task Learning):** Reverse the metadata direction—instead of feeding `screeve`, `subject`, and `verb_class` *into* the model, train a second prediction head to **predict** those grammatical attributes alongside the BIO tags.
 * **Analyze Error Clusters & Data Augmentation:** Group remaining errors in `errors.csv` by verb class or screeve, and test targeted data augmentation or class weighting on underrepresented verb paradigms.
+* **Try a new encoding/decoding strategy:** Instead of using BIO-SLOT labels, try encoding the input characters just using their SLOT (drop the B/I/O-prefix), or try BILO-SLOT where L stands for last character in a slot.
+* **Try Sequence-to-Sequence (Seq2Seq) Transformers:** Instead of tagging characters in place, use a totally new architecture to frame morphological analysis as text-to-text generation (e.g., ByT5, mT5, or a character-level encoder–decoder Transformer) that maps a surface verb directly to a segmented string or lemma + grammatical features—especially useful when surface sound changes (morphophonology) alter underlying morphemes.
+* **Joint Segmentation & Morphological Tagging (Multi-Task Learning):** Reverse the metadata direction—instead of feeding `screeve`, `subject`, and `verb_class` *into* the model, train a second prediction head to **predict** those grammatical attributes alongside the BIO tags.
 * **Dive Deeper into the code:** Go through the Colab notebook and try to understand the lower level details.
 
 ---
